@@ -7,12 +7,16 @@ import { database } from '../../../lib/db.ts';
 import { ownedProject, requireProjectUser } from '../../../lib/projects.ts';
 import { userProjects } from '../../../lib/schema.ts';
 import { setProjectArchived } from '../actions.ts';
+import { SlackSettings } from './slack-settings.tsx';
 import { ProjectForm } from '../project-form.tsx';
 import styles from '../projects.module.css';
 
 export const metadata: Metadata = { title: 'Project settings' };
 
-export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ProjectPage({ params, searchParams }: {
+    params: Promise<{ id: string }>;
+    searchParams: Promise<{ slack?: string | string[] }>;
+}) {
     const user = await requireProjectUser();
     const { id } = await params;
     if (!z.uuid().safeParse(id).success) notFound();
@@ -21,6 +25,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     if (!project) notFound();
 
     const archived = Boolean(project.archivedAt);
+    const { slack } = await searchParams;
     return (
         <div className={styles.settings}>
             <Link className={styles.back} href={archived ? '/projects?view=archived' : '/projects'}>← Projects</Link>
@@ -33,9 +38,10 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                 repository: project.repository,
             }} />
             <section className={styles.settingsRow} aria-label="Agent">
-                <div><h2>Agent</h2><p>Setup pending</p></div>
+                <div><h2>Agent</h2><p>Investigation setup pending</p></div>
                 <code>{agentModel}</code>
             </section>
+            <SlackSettings projectId={project.id} archived={archived} status={typeof slack === "string" ? slack : undefined} />
             <section className={styles.settingsRow} aria-label="Project visibility">
                 <div>
                     <h2>{archived ? 'Archived project' : 'Archive project'}</h2>

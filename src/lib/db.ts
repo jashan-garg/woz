@@ -9,6 +9,7 @@ const globals = globalThis as typeof globalThis & {
 };
 
 export const queue = "investigate-incident";
+export const projectSlackQueue = "project-slack";
 
 export function database() {
   globals.wozPool ??= new Pool({ connectionString: required("DATABASE_URL"), max: 5 });
@@ -21,6 +22,7 @@ export function queueClient() {
     boss.on("error", (error) => console.error("Incident queue", error.message));
     await boss.start();
     await boss.createQueue(queue, { retryLimit: 3, retryDelay: 5, retryBackoff: true, expireInSeconds: 180 });
+    await boss.createQueue(projectSlackQueue, { retryLimit: 4, retryDelay: 10, retryBackoff: true, expireInSeconds: 120 });
     return boss;
   })().catch((error) => {
     globals.wozBoss = undefined;

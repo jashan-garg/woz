@@ -1,7 +1,9 @@
 import { and, eq } from "drizzle-orm";
 import { project } from "./lib/config.ts";
-import { closeDatabase, database, queue, queueClient } from "./lib/db.ts";
+import { closeDatabase, database, projectSlackQueue, queue, queueClient } from "./lib/db.ts";
 import { investigate } from "./lib/investigation.ts";
+import type { ProjectSlackJob } from "./lib/project-slack-events.ts";
+import { processProjectSlackJob } from "./lib/project-slack-worker.ts";
 import { incidents } from "./lib/schema.ts";
 import { notify } from "./lib/slack.ts";
 
@@ -28,6 +30,10 @@ await boss.work<{ incidentId: string }>(queue, { pollingIntervalSeconds: 1 }, as
   await notify(incident, "report");
   await db.update(incidents).set({ reportDeliveredAt: new Date() }).where(scope);
   console.log(`Incident ${incident.id} finished with status ${incident.status}`);
+});
+
+await boss.work<ProjectSlackJob>(projectSlackQueue, { pollingIntervalSeconds: 1 }, async ([job]) => {
+  await processProjectSlackJob(job.data);
 });
 
 console.log("Woz incident worker is listening.");

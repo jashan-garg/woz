@@ -185,3 +185,25 @@
     .projectMark { display: none; }
     .environment { max-width: 100px; }
 }
+
+.slackSettings > .settingsRow { align-items: start; }
+.slackActions { display: flex; gap: 0.55rem; flex-wrap: wrap; }
+.slackSettings .error { flex-basis: 100%; color: #f6b7a5; }
+.slackCredentials {
+    margin-top: 0.6rem;
+    padding: 0.85rem 1.25rem;
+    border: 1px solid var(--stroke);
+    border-radius: 10px;
+    background: var(--surface);
+}
+.slackCredentials summary { cursor: pointer; font-weight: 600; }
+.slackCredentials p { color: var(--muted); font-size: 0.9rem; margin-block: 0.65rem; }
+.slackCredentials label { display: block; margin-top: 0.55rem; font-size: 0.85rem; }
+.slackCredentials input {
+    display: block;
+    width: 100%;
+    padding: 0.45rem 0.6rem;
+    border: 1px solid var(--stroke);
+    border-radius: 5px;
+    background: var(--background);
+}

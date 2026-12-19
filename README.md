@@ -34,6 +34,18 @@ Sign in at `/` to create, edit, archive, and restore projects. Each project belo
 
 The existing staging demo lives at `/incidents` and uses the operator credentials below. Existing incident links redirect there. The investigation worker uses `gpt-6-luna`.
 
+## Link Slack to a project
+
+Create a **Woz Projects** Slack app from [the app manifest](integrations/slack/manifest.json). The OAuth redirect and Events API URL must use the origin in `AUTH_URL`. Set `WOZ_SLACK_CLIENT_ID`, `WOZ_SLACK_CLIENT_SECRET`, and `WOZ_SLACK_SIGNING_SECRET` from the app credentials. Set `WOZ_SLACK_ENCRYPTION_KEY` to a stable 32-byte key encoded as unpadded Base64URL. Run `node -e 'console.log(require("node:crypto").randomBytes(32).toString("base64url"))'` to generate it. Keep those values in the server environment. Deploy the web service with `pnpm db:migrate`, start the worker, and verify the Events API request URL in Slack. The existing demo has its own Slack bot settings.
+
+Open a project, choose **Connect Slack**, and select a public or private Slack channel in the workspace. Invite **Woz Projects** to the channel before completing the connection. If the initial Slack authorization installed Woz, invite it and connect again. Each channel can be linked to one project. Use an unshared workspace channel.
+
+Mention **@Woz Projects** in the linked channel to start a chat. Mention it again in the same thread to continue. Replies use the linked project's settings, recent alerts sent to that link, and earlier Woz messages in that thread. The worker uses `gpt-6-luna`.
+
+For incident alerts, copy the project's URL and signing secret from **Grafana alert setup** into a Grafana webhook contact point. Enable HMAC-SHA256 and set the timestamp header to `X-Grafana-Alerting-Timestamp`. Route that project's alert rules to the contact point. Woz posts firing notifications and threads resolved notifications beneath them. Archiving pauses delivery. Changing the channel gives the project a new alert URL and signing secret.
+
+Set `WOZ_SLACK_TEST_DATABASE_URL` to a disposable loopback Postgres database named `woz_slack_test` to include the Slack integration checks in `pnpm test`. The tests migrate the database and simulate provider responses.
+
 ## Connect hosted staging
 
 1. Create a Railway `staging` environment with private Postgres, Woz, and the demo API. Set Woz's `DATABASE_URL` to the private Postgres connection string, `WOZ_MODE=hosted`, and `WOZ_PUBLIC_URL` to its HTTPS origin. Give the dashboard a strong `WOZ_DASHBOARD_TOKEN` and use `woz` as its Basic Auth username until team login is built.

@@ -67,3 +67,43 @@ export const notifications = pgTable("notifications", {
   body: text().notNull(),
   sentAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
 }, (table) => [uniqueIndex("notifications_once").on(table.incidentId, table.kind)]);
+
+export const projectSlackLinks = pgTable("project_slack_links", {
+  id: uuid().primaryKey(),
+  projectId: uuid().notNull().unique().references(() => userProjects.id, { onDelete: "cascade" }),
+  teamId: text().notNull(),
+  appId: text().notNull(),
+  botUserId: text().notNull(),
+  channelId: text().notNull(),
+  channelName: text().notNull(),
+  sealedToken: text().notNull(),
+  linkedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("project_slack_team_channel").on(table.teamId, table.channelId),
+]);
+
+export const projectSlackMessages = pgTable("project_slack_messages", {
+  eventId: text().primaryKey(),
+  linkId: uuid().notNull().references(() => projectSlackLinks.id, { onDelete: "cascade" }),
+  eventTs: text().notNull(),
+  threadTs: text().notNull(),
+  prompt: text().notNull(),
+  reply: text(),
+  sentAt: timestamp({ withTimezone: true }),
+}, (table) => [
+  index("project_slack_thread").on(table.linkId, table.threadTs, table.eventTs),
+]);
+
+export const projectSlackAlerts = pgTable("project_slack_alerts", {
+  id: uuid().primaryKey().defaultRandom(),
+  linkId: uuid().notNull().references(() => projectSlackLinks.id, { onDelete: "cascade" }),
+  fingerprint: text().notNull(),
+  title: text().notNull(),
+  startedAt: timestamp({ withTimezone: true }).notNull(),
+  resolvedAt: timestamp({ withTimezone: true }),
+  slackTs: text(),
+  resolutionSentAt: timestamp({ withTimezone: true }),
+}, (table) => [
+  uniqueIndex("project_slack_alert_fingerprint").on(table.linkId, table.fingerprint),
+  index("project_slack_alert_recent").on(table.linkId, table.startedAt),
+]);

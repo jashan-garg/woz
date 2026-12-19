@@ -15,6 +15,13 @@
       "when": 1797682082917,
       "tag": "0001_user_projects",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797688678036,
+      "tag": "0002_project_slack",
+      "breakpoints": true
     }
   ]
 }
