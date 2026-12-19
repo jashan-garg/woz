@@ -8,6 +8,13 @@
       "when": 1797610268348,
       "tag": "0000_incident_loop",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797682082917,
+      "tag": "0001_user_projects",
+      "breakpoints": true
     }
   ]
 }

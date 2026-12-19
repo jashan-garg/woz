@@ -24,6 +24,16 @@ DEMO_RELEASE_SHA="$(git rev-parse HEAD)" DEMO_QUOTE_REGRESSION=1 HOST=127.0.0.1 
 
 Run `pnpm demo:probe` from Woz. It probes the real quote endpoint and sends the same signed alert twice. The first delivery records an incident and the retry records zero. Watch the worker and open [the incident view](http://127.0.0.1:3000). The local path uses real Grafana telemetry, Postgres, and a network-disabled Docker sandbox. Without external credentials, the proposal comes from the staging fixture and Slack messages appear as a local preview.
 
+## Project dashboard and Google sign-in
+
+Create a **Web application** OAuth client in Google Cloud with an authorized redirect URI of `http://localhost:3000/api/auth/callback/google` for local development. Add the HTTPS callback for each deployed origin. If the Google consent screen is in testing mode, add the Google accounts that will test sign-in.
+
+Set `AUTH_URL` to the matching origin and set `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, and `AUTH_SECRET` in the gitignored `.env` or the hosting environment. Generate `AUTH_SECRET` with `openssl rand -base64 32`. Run `pnpm db:migrate` before starting the app.
+
+Sign in at `/` to create, edit, archive, and restore projects. Each project belongs to the Google account that created it. The GitHub repository field records the project’s repo. New projects show agent setup as pending.
+
+The existing staging demo lives at `/incidents` and uses the operator credentials below. Existing incident links redirect there. The investigation worker uses `gpt-6-luna`.
+
 ## Connect hosted staging
 
 1. Create a Railway `staging` environment with private Postgres, Woz, and the demo API. Set Woz's `DATABASE_URL` to the private Postgres connection string, `WOZ_MODE=hosted`, and `WOZ_PUBLIC_URL` to its HTTPS origin. Give the dashboard a strong `WOZ_DASHBOARD_TOKEN` and use `woz` as its Basic Auth username until team login is built.

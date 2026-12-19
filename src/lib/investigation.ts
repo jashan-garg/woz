@@ -2,7 +2,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { createTwoFilesPatch } from "diff";
 import OpenAI from "openai";
 import { z } from "zod";
-import { isLocal, project, required } from "./config.ts";
+import { agentModel, isLocal, project, required } from "./config.ts";
 import { readRelease } from "./github.ts";
 import { testQuote } from "./sandbox.ts";
 import type { Evidence, Result } from "./schema.ts";
@@ -26,7 +26,7 @@ async function propose(source: string, evidence: Evidence) {
 
   const client = new OpenAI({ apiKey: required("OPENAI_API_KEY"), timeout: 35_000, maxRetries: 0 });
   const response = await client.responses.create({
-    model: process.env.WOZ_MODEL ?? "gpt-6.2-sol",
+    model: agentModel,
     reasoning: { effort: "medium" },
     store: false,
     max_output_tokens: 3200,

@@ -20,6 +20,20 @@ export type Result = {
   mode: "fixture" | "openai";
 };
 
+export const userProjects = pgTable("user_projects", {
+  id: uuid().primaryKey().defaultRandom(),
+  ownerSubject: text().notNull(),
+  name: text().notNull(),
+  description: text().default("").notNull(),
+  environment: text().notNull(),
+  repository: text(),
+  createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  archivedAt: timestamp({ withTimezone: true }),
+}, (table) => [
+  index("user_projects_owner_updated").on(table.ownerSubject, table.updatedAt),
+]);
+
 export const incidents = pgTable("incidents", {
   id: uuid().primaryKey().defaultRandom(),
   project: text().notNull(),
