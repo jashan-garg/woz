@@ -1,0 +1,50 @@
+{
+  "name": "woz-projects",
+  "displayName": "Woz Projects",
+  "description": "Project-scoped chat and code review for Woz.",
+  "version": "0.1.0",
+  "publisher": "jashan-garg",
+  "license": "UNLICENSED",
+  "repository": { "type": "git", "url": "https://github.com/jashan-garg/woz.git", "directory": "integrations/vscode" },
+  "engines": { "vscode": "^1.102.0" },
+  "categories": ["Other"],
+  "main": "./extension.cjs",
+  "icon": "media/woz.png",
+  "extensionKind": ["workspace"],
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": false },
+    "virtualWorkspaces": { "supported": false }
+  },
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        { "id": "wozProjects", "title": "Woz", "icon": "media/woz.png" }
+      ]
+    },
+    "views": {
+      "wozProjects": [
+        { "id": "woz.chat", "name": "Project Chat", "type": "webview" }
+      ]
+    },
+    "commands": [
+      { "command": "woz.focusChat", "title": "Open Project Chat", "category": "Woz" },
+      { "command": "woz.attachSelection", "title": "Attach Selection to Chat", "category": "Woz" }
+    ],
+    "menus": {
+      "editor/context": [
+        { "command": "woz.attachSelection", "when": "editorHasSelection && resourceScheme == file", "group": "navigation@100" }
+      ]
+    },
+    "configuration": {
+      "title": "Woz",
+      "properties": {
+        "woz.serverUrl": {
+          "type": "string",
+          "scope": "application",
+          "default": "https://woz-staging.up.railway.app",
+          "description": "Origin of the Woz dashboard. Existing connections stay with the origin where they were created."
+        }
+      }
+    }
+  }
+}

@@ -1,4 +1,4 @@
-import { index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 export type Evidence = {
   traceId: string;
@@ -106,4 +106,29 @@ export const projectSlackAlerts = pgTable("project_slack_alerts", {
 }, (table) => [
   uniqueIndex("project_slack_alert_fingerprint").on(table.linkId, table.fingerprint),
   index("project_slack_alert_recent").on(table.linkId, table.startedAt),
+]);
+
+export const vscodeConnections = pgTable("vscode_connections", {
+  id: uuid().primaryKey().defaultRandom(),
+  projectId: uuid().notNull().references(() => userProjects.id, { onDelete: "cascade" }),
+  codeHash: text().notNull().unique(),
+  codeExpiresAt: timestamp({ withTimezone: true }).notNull(),
+  tokenHash: text().unique(),
+  workspaceName: text(),
+  connectedAt: timestamp({ withTimezone: true }),
+  revokedAt: timestamp({ withTimezone: true }),
+}, (table) => [
+  index("vscode_connections_project").on(table.projectId, table.connectedAt),
+]);
+
+export const vscodeTurns = pgTable("vscode_turns", {
+  connectionId: uuid().notNull().references(() => vscodeConnections.id, { onDelete: "cascade" }),
+  threadId: uuid().notNull(),
+  id: uuid().notNull(),
+  question: text().notNull(),
+  answer: text().notNull(),
+  createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.connectionId, table.threadId, table.id] }),
+  index("vscode_turns_thread_time").on(table.connectionId, table.threadId, table.createdAt),
 ]);

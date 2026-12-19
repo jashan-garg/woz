@@ -46,6 +46,14 @@ For incident alerts, copy the project's URL and signing secret from **Grafana al
 
 Set `WOZ_SLACK_TEST_DATABASE_URL` to a disposable loopback Postgres database named `woz_slack_test` to include the Slack integration checks in `pnpm test`. The tests migrate the database and simulate provider responses.
 
+## Connect VS Code to a project
+
+Install the VSIX and open the **Woz** sidebar in a trusted workspace. In the dashboard, open your project and select **Manage connections** under **VS Code** to generate a code. In VS Code, choose **Connect project** and paste the code. The code expires after five minutes. You can revoke a connection from the same dashboard page.
+
+Each workspace folder has its own connection and chat. Use **Switch folder** in a multi-root workspace. Use **Chat** for development questions or **Review** for findings on code you attach. Woz sends the selection, file, or Git diff you add when you submit the message. The extension shows suggestions in chat for you to apply.
+
+Run `pnpm db:migrate` before serving the extension routes. The extension defaults to Railway staging. For a local server, set `woz.serverUrl` in VS Code user settings to your Woz origin. See [the extension README](integrations/vscode/README.md) for packaging and verification.
+
 ## Connect hosted staging
 
 1. Create a Railway `staging` environment with private Postgres, Woz, and the demo API. Set Woz's `DATABASE_URL` to the private Postgres connection string, `WOZ_MODE=hosted`, and `WOZ_PUBLIC_URL` to its HTTPS origin. Give the dashboard a strong `WOZ_DASHBOARD_TOKEN` and use `woz` as its Basic Auth username until team login is built.

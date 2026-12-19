@@ -42,6 +42,10 @@ export default async function ProjectPage({ params, searchParams }: {
                 <code>{agentModel}</code>
             </section>
             <SlackSettings projectId={project.id} archived={archived} status={typeof slack === "string" ? slack : undefined} />
+            <section className={styles.settingsRow} aria-label="VS Code">
+                <div><h2>VS Code</h2><p>Link a workspace for chat and code review.</p></div>
+                <Link className={styles.secondaryButton} href={`/projects/${project.id}/vscode`}>Manage connections</Link>
+            </section>
             <section className={styles.settingsRow} aria-label="Project visibility">
                 <div>
                     <h2>{archived ? 'Archived project' : 'Archive project'}</h2>
