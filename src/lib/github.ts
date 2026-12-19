@@ -47,7 +47,7 @@ async function github(path: string, token: string, method = "GET") {
 
 async function installationToken() {
   const privateKey = process.env.GITHUB_APP_PRIVATE_KEY?.replace(/\\n/g, "\n")
-    ?? await readFile(required("GITHUB_APP_PRIVATE_KEY_FILE"), "utf8");
+    || await readFile(required("GITHUB_APP_PRIVATE_KEY_FILE"), "utf8");
   const now = Math.floor(Date.now() / 1000);
   const encode = (data: unknown) => Buffer.from(JSON.stringify(data)).toString("base64url");
   const claims = `${encode({ alg: "RS256", typ: "JWT" })}.${encode({ iat: now - 30, exp: now + 480, iss: required("GITHUB_APP_ID") })}`;
