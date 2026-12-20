@@ -3,6 +3,9 @@
 const vscode = acquireVsCodeApi();
 const byId = (id) => document.getElementById(id);
 const question = byId('question');
+const includeActiveFile = byId('include-active-file');
+includeActiveFile.checked = vscode.getState()?.includeActiveFile !== false;
+includeActiveFile.addEventListener('change', () => vscode.setState({ includeActiveFile: includeActiveFile.checked }));
 const conversation = byId('conversation');
 const attachments = byId('attachments');
 let state;
@@ -61,7 +64,7 @@ function drawAttachments(items) {
 function draw(next) {
     if (state?.scope !== next.scope) question.value = '';
     state = next;
-    byId('folder').textContent = state.folder || 'Workspace';
+    byId('folder').textContent = state.folder === state.project?.name ? '' : state.folder || 'Workspace';
     byId('project').textContent = state.project?.name || '';
     byId('choose').hidden = !state.canChooseFolder;
     byId('onboarding').hidden = Boolean(state.project);
@@ -72,9 +75,11 @@ function draw(next) {
         : state.hasFolder ? 'Select a workspace folder to get started.' : 'Open a workspace folder to get started.';
     byId('status').textContent = state.error || state.status || '';
     byId('status').classList.toggle('error', Boolean(state.error));
+    byId('active-file-context').hidden = !state.activeFile;
+    byId('active-file-name').textContent = state.activeFile || '';
     drawTurns(state.turns, state.scope);
     drawAttachments(state.attachments);
-    for (const control of document.querySelectorAll('button, textarea, select')) control.disabled = state.busy;
+    for (const control of document.querySelectorAll('button, input, textarea, select')) control.disabled = state.busy;
 }
 
 document.addEventListener('click', (event) => {
@@ -86,7 +91,10 @@ document.addEventListener('click', (event) => {
 byId('composer').addEventListener('submit', (event) => {
     event.preventDefault();
     const prompt = question.value.trim();
-    if (prompt && !state?.busy) vscode.postMessage({ type: 'send', mode: byId('mode').value, question: prompt });
+    if (prompt && !state?.busy) {
+        const activeFile = includeActiveFile.checked ? state?.activeFile : null;
+        vscode.postMessage({ type: 'send', mode: byId('mode').value, question: prompt, activeFile });
+    }
 });
 
 window.addEventListener('message', ({ data }) => {

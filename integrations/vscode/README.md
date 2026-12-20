@@ -5,7 +5,7 @@ Chat with GPT-6 Luna about the Woz project linked to your workspace folder. Ask 
 1. Install the VSIX using **Extensions: Install from VSIX…** and open the **Woz** activity bar.
 2. In the Woz dashboard, open your project and select **Manage connections** under **VS Code** to generate a code.
 3. Choose **Connect project** in VS Code and paste the code. The sidebar shows your workspace folder and linked Woz project.
-4. Write a message. Add a **Selection**, **File**, or **Git diff** if Woz needs code to answer. The Git diff covers staged and unstaged changes to tracked files in the selected folder. Attach new files individually.
+4. Open a source file and write a message. Woz includes the file shown above the composer when you send. Uncheck the filename to send without it. You can add a **Selection**, **File**, or **Git diff** to choose what to share. The Git diff covers staged and unstaged changes to tracked files in the selected folder. Attach new files individually.
 
 Use **Switch folder** in a multi-root workspace and **New chat** to start a fresh conversation. Each folder can link to one project. The extension uses VS Code Secret Storage for the connection credential. The dashboard lets you revoke a connection.
 

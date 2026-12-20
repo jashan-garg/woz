@@ -8,6 +8,15 @@ const { promisify } = require('node:util');
 const exec = promisify(execFile);
 const maxAttachment = 24_000;
 const maxCombined = 40_000;
+const sourceLanguages = new Set([
+    'c', 'clojure', 'cpp', 'csharp', 'dart', 'elixir', 'go', 'haskell', 'java', 'javascript', 'javascriptreact',
+    'kotlin', 'lua', 'php', 'python', 'r', 'ruby', 'rust', 'scala', 'shellscript', 'sql', 'swift', 'typescript', 'typescriptreact',
+]);
+
+function canIncludeActiveFile(name, language, length) {
+    return length > 0 && length <= maxAttachment && name.length <= 240 && sourceLanguages.has(language) &&
+        !name.split('/').some((part) => part.startsWith('.') || /^(?:credentials?|secrets?|private[-_]?keys?)(?:[._-]|$)/i.test(part));
+}
 
 function inside(root, target) {
     const path = relative(root, target);
@@ -75,4 +84,4 @@ function stageAttachment(current, item) {
     return updated;
 }
 
-module.exports = { relativeFile, workspaceDiff, attachment, stageAttachment };
+module.exports = { relativeFile, workspaceDiff, attachment, stageAttachment, canIncludeActiveFile };

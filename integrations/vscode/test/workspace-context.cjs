@@ -6,7 +6,15 @@ const { mkdir, mkdtemp, rm, symlink, writeFile } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { test } = require('node:test');
-const { relativeFile, workspaceDiff } = require('../workspace-context.cjs');
+const { canIncludeActiveFile, relativeFile, workspaceDiff } = require('../workspace-context.cjs');
+
+test('automatic context includes bounded source and skips private files and configuration', () => {
+    assert.equal(canIncludeActiveFile('src/quote.ts', 'typescript', 155), true);
+    assert.equal(canIncludeActiveFile('src/quote.ts', 'typescript', 24_001), false);
+    assert.equal(canIncludeActiveFile('.env', 'typescript', 155), false);
+    assert.equal(canIncludeActiveFile('secrets/config.ts', 'typescript', 155), false);
+    assert.equal(canIncludeActiveFile('settings.json', 'json', 155), false);
+});
 
 test('file and diff attachments stay inside the selected workspace folder', async (t) => {
     const repo = await mkdtemp(join(tmpdir(), 'woz-workspace-'));

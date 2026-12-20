@@ -30,6 +30,7 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
 .project { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 10px; border-bottom: 1px solid var(--vscode-widget-border, transparent); }
 .project > div { display: grid; min-width: 0; gap: 2px; overflow-wrap: anywhere; }
 #folder { font-size: 0.85rem; color: var(--vscode-descriptionForeground); }
+#folder:empty { display: none; }
 #status { margin: 0; padding: 7px 10px; color: var(--vscode-descriptionForeground); }
 #status:empty { display: none; }
 #status.error { color: var(--vscode-errorForeground); }
@@ -46,6 +47,9 @@ nav { display: flex; gap: 5px; justify-content: flex-end; padding: 4px 8px; }
 .speaker { font-size: 0.85rem; }
 .messageText { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 4px; }
 #composer { display: grid; gap: 7px; padding: 8px; border-top: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); }
+.activeFile { display: flex; align-items: baseline; gap: 5px; overflow-wrap: anywhere; color: var(--vscode-descriptionForeground); }
+.activeFile input { margin: 0; accent-color: var(--vscode-button-background); }
+.activeFile strong { color: var(--vscode-foreground); }
 textarea, select {
     background: var(--vscode-input-background);
     color: var(--vscode-input-foreground);

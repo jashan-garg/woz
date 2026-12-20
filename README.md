@@ -50,7 +50,7 @@ Set `WOZ_SLACK_TEST_DATABASE_URL` to a disposable loopback Postgres database nam
 
 Install the VSIX and open the **Woz** sidebar in a trusted workspace. In the dashboard, open your project and select **Manage connections** under **VS Code** to generate a code. In VS Code, choose **Connect project** and paste the code. The code expires after five minutes. You can revoke a connection from the same dashboard page.
 
-Each workspace folder has its own connection and chat. Use **Switch folder** in a multi-root workspace. Use **Chat** for development questions or **Review** for findings on code you attach. Woz sends the selection, file, or Git diff you add when you submit the message. The extension shows suggestions in chat for you to apply.
+Each workspace folder has its own connection and chat. Use **Switch folder** in a multi-root workspace, **Chat** for development questions, and **Review** for findings. When you send a message, Woz includes the open source file shown above the composer. Uncheck its name to leave it out, or use the attachment buttons to choose a selection, file, or Git diff. The extension shows suggestions in chat for you to apply.
 
 Run `pnpm db:migrate` before serving the extension routes. The extension defaults to Railway staging. For a local server, set `woz.serverUrl` in VS Code user settings to your Woz origin. See [the extension README](integrations/vscode/README.md) for packaging and verification.
 

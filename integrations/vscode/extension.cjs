@@ -2,8 +2,9 @@
 
 const vscode = require('vscode');
 const { randomBytes, randomUUID } = require('node:crypto');
+const { relative, sep } = require('node:path');
 const { defaultOrigin, request, wozOrigin } = require('./client.cjs');
-const { relativeFile, workspaceDiff, attachment, stageAttachment } = require('./workspace-context.cjs');
+const { relativeFile, workspaceDiff, attachment, stageAttachment, canIncludeActiveFile } = require('./workspace-context.cjs');
 
 const bindingState = 'woz.projectBindings';
 const folderState = 'woz.projectFolder';
@@ -20,6 +21,12 @@ function activate(context) {
             await vscode.commands.executeCommand('woz.chat.focus');
         }),
         vscode.workspace.onDidChangeWorkspaceFolders(() => panel.workspaceChanged(true)),
+        vscode.window.onDidChangeActiveTextEditor(() => {
+            if (!panel.busy) panel.render();
+        }),
+        vscode.workspace.onDidChangeTextDocument(({ document }) => {
+            if (!panel.busy && document === vscode.window.activeTextEditor?.document) panel.render();
+        }),
     );
 }
 
@@ -168,19 +175,36 @@ class ProjectChat {
         }
     }
 
+    editorUri(editor) {
+        const uri = editor?.document.uri;
+        if (uri?.scheme === 'file' && this.folder &&
+            vscode.workspace.getWorkspaceFolder(uri)?.uri.toString() === this.folder.uri.toString()) return uri;
+    }
+
+    otherFolderPaths() {
+        return this.folders().filter(({ uri }) => uri.fsPath !== this.folder.uri.fsPath).map(({ uri }) => uri.fsPath);
+    }
+
+    activeFile(editor = vscode.window.activeTextEditor) {
+        const uri = this.editorUri(editor);
+        if (!uri) return null;
+        const { document } = editor;
+        const name = relative(this.folder.uri.fsPath, uri.fsPath).split(sep).join('/');
+        const length = document.offsetAt(document.lineAt(document.lineCount - 1).range.end);
+        return canIncludeActiveFile(name, document.languageId, length) ? name : null;
+    }
+
     async attach(kind, editor = vscode.window.activeTextEditor) {
         if (!this.binding || !this.folder) return;
         const root = this.folder.uri.fsPath;
         const epoch = this.epoch;
-        const otherFolders = this.folders().filter((folder) => folder.uri.fsPath !== root).map(({ uri }) => uri.fsPath);
+        const otherFolders = this.otherFolderPaths();
         let item;
         if (kind === 'diff') {
             item = attachment('diff', 'Git changes', await workspaceDiff(root, otherFolders));
         } else {
-            const uri = editor?.document.uri;
-            if (!uri || uri.scheme !== 'file' || vscode.workspace.getWorkspaceFolder(uri)?.uri.toString() !== this.folder.uri.toString()) {
-                throw new Error('Open a file in the linked workspace folder.');
-            }
+            const uri = this.editorUri(editor);
+            if (!uri) throw new Error('Open a file in the linked workspace folder.');
             const name = await relativeFile(root, uri.fsPath, otherFolders);
             if (kind === 'selection') {
                 if (editor.selection.isEmpty) throw new Error('Select code in a file in the linked folder.');
@@ -199,7 +223,20 @@ class ProjectChat {
         if (!question || question.length > 4000) return;
         const epoch = this.epoch;
         const mode = data.mode === 'review' ? 'review' : 'chat';
-        const body = { id: randomUUID(), threadId: binding.threadId, mode, question, attachments: [...this.attachments] };
+        const attachments = [...this.attachments];
+        if (!attachments.length && typeof data.activeFile === 'string') {
+            const editor = vscode.window.activeTextEditor;
+            const name = this.activeFile(editor);
+            if (!name || name !== data.activeFile) throw new Error('The active file changed. Check the file shown and send again.');
+            const canonicalName = await relativeFile(this.folder.uri.fsPath, editor.document.uri.fsPath, this.otherFolderPaths());
+            if (epoch !== this.epoch) return;
+            if (canonicalName !== name || editor !== vscode.window.activeTextEditor || this.activeFile(editor) !== name) {
+                throw new Error('The active file could not be included. Check the file shown or attach it explicitly.');
+            }
+            const source = editor.document.getText();
+            if (source.trim()) attachments.push(attachment('file', name, source));
+        }
+        const body = { id: randomUUID(), threadId: binding.threadId, mode, question, attachments };
         this.render(mode === 'review' ? 'Reviewing…' : 'Waiting for Woz…');
         const token = await this.getToken(binding);
         if (epoch !== this.epoch) return;
@@ -270,6 +307,7 @@ class ProjectChat {
             type: 'state', scope: key, folder: this.folder?.name, project: this.binding?.project,
             canChooseFolder: this.folders().length > 1, hasFolder: this.folders().length > 0,
             busy: this.busy, error: this.error, status, turns: this.turns,
+            activeFile: this.binding && !this.attachments.length ? this.activeFile() : null,
             attachments: this.attachments.map(({ kind, name, text }) => ({ kind, name, size: text.length })),
         });
     }
@@ -297,6 +335,10 @@ function panelHtml(webview, media) {
   <nav aria-label="Chat controls"><button class="quiet" data-action="newChat">New chat</button><button class="quiet" data-action="disconnect">Disconnect</button></nav>
   <section id="conversation" aria-label="Conversation" aria-live="polite"></section>
   <form id="composer">
+    <label id="active-file-context" class="activeFile" hidden>
+      <input type="checkbox" id="include-active-file" checked>
+      <span>Include <strong id="active-file-name"></strong></span>
+    </label>
     <div class="attachments" id="attachments" aria-label="Attachments"></div>
     <div class="attach" aria-label="Add context">
       <button type="button" data-action="attachSelection">Selection</button>
