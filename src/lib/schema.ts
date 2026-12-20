@@ -1,4 +1,4 @@
-import { index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 export type Evidence = {
   traceId: string;
@@ -27,12 +27,23 @@ export const userProjects = pgTable("user_projects", {
   description: text().default("").notNull(),
   environment: text().notNull(),
   repository: text(),
+  agentBillingRequired: boolean().default(false).notNull(),
   createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
   archivedAt: timestamp({ withTimezone: true }),
 }, (table) => [
   index("user_projects_owner_updated").on(table.ownerSubject, table.updatedAt),
 ]);
+
+export const projectAgentSubscriptions = pgTable("project_agent_subscriptions", {
+  projectId: uuid().primaryKey().references(() => userProjects.id, { onDelete: "cascade" }),
+  checkoutId: uuid().notNull(),
+  checkoutExpiresAt: timestamp({ withTimezone: true }).notNull(),
+  subscriptionId: text().unique(),
+  planId: text().notNull(),
+  status: text().notNull(),
+  paidUntil: timestamp({ withTimezone: true }),
+});
 
 export const incidents = pgTable("incidents", {
   id: uuid().primaryKey().defaultRandom(),

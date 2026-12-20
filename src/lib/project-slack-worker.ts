@@ -1,5 +1,6 @@
 import { and, desc, eq, isNotNull, isNull, lt } from "drizzle-orm";
 import OpenAI from "openai";
+import { agentAvailable } from "./agent-access.ts";
 import { agentModel, required } from "./config.ts";
 import { database } from "./db.ts";
 import { openSlackToken, postProjectSlackMessage, SlackChannelUnavailable, slackChannelInfo } from "./project-slack-api.ts";
@@ -20,7 +21,7 @@ async function deliver(linkId: string, send: (tx: Tx, project: Project, post: Po
     await db.transaction(async (tx) => {
       // Lock in the same order as a channel change so queued work cannot be redirected to a new link.
       const [project] = await tx.select().from(userProjects)
-        .where(and(eq(userProjects.id, target.projectId), isNull(userProjects.archivedAt))).for("update");
+        .where(and(eq(userProjects.id, target.projectId), isNull(userProjects.archivedAt), agentAvailable())).for("update");
       if (!project) return;
       const [link] = await tx.select().from(projectSlackLinks).where(and(
         eq(projectSlackLinks.id, linkId), eq(projectSlackLinks.projectId, project.id),
@@ -71,7 +72,7 @@ async function answerMention(linkId: string, eventId: string) {
   }).from(projectSlackMessages)
     .innerJoin(projectSlackLinks, eq(projectSlackLinks.id, projectSlackMessages.linkId))
     .innerJoin(userProjects, eq(userProjects.id, projectSlackLinks.projectId))
-    .where(and(scope, isNull(projectSlackMessages.sentAt), isNull(userProjects.archivedAt)));
+    .where(and(scope, isNull(projectSlackMessages.sentAt), isNull(userProjects.archivedAt), agentAvailable()));
   if (!item) return;
 
   if (!item.message.reply) {

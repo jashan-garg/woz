@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { projectAgentEnabled } from "../../../../lib/agent-access.ts";
 import { vscodeAnswer, VscodeGenerationFailed, vscodeHistory, vscodePrompt } from "../../../../lib/vscode-chat.ts";
 import { vscodeAccess, vscodeJson, vscodeToken } from "../../../../lib/vscode-connections.ts";
 
@@ -16,6 +17,7 @@ export async function POST(request: Request) {
   if (!token) return vscodeJson({ error: "connection_unavailable" }, 401);
   const access = await vscodeAccess(token);
   if (!access) return vscodeJson({ error: "connection_unavailable" }, 401);
+  if (!await projectAgentEnabled(access.project.id)) return vscodeJson({ error: "agent_subscription_required" }, 402);
   const raw = await request.text();
   if (raw.length > 240_000) return vscodeJson({ error: "context_too_large" }, 413);
   const input = vscodePrompt.safeParse(await new Response(raw).json().catch(() => null));

@@ -59,6 +59,9 @@
 }
 .primary:hover { background: #b0ecdf; }
 .primary:disabled { opacity: 0.65; cursor: wait; }
+.billing { flex-wrap: wrap; }
+.billingActions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.billingActions button:disabled { opacity: 0.65; cursor: wait; }
 .secondaryButton {
     border-color: var(--stroke);
     color: var(--ink);

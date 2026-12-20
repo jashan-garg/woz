@@ -3,6 +3,7 @@
 const defaultOrigin = 'https://woz-staging.up.railway.app';
 
 const errors = {
+    agent_subscription_required: 'Activate the project agent from Billing in the Woz dashboard.',
     connection_unavailable: 'This project connection is unavailable. It may have been archived or revoked.',
     invalid_code: 'This code has expired or was already used. Generate a new code in Woz.',
     invalid_request: 'Check the connection code or the message and try again.',

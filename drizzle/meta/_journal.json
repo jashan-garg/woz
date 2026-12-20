@@ -29,6 +29,13 @@
       "when": 1797690470203,
       "tag": "0003_vscode_projects",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797746048446,
+      "tag": "0004_project_agent_billing",
+      "breakpoints": true
     }
   ]
 }
