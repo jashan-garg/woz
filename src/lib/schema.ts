@@ -45,6 +45,13 @@ export const projectAgentSubscriptions = pgTable("project_agent_subscriptions", 
   paidUntil: timestamp({ withTimezone: true }),
 });
 
+export const projectAgentPayments = pgTable("project_agent_payments", {
+  projectId: uuid().primaryKey().references(() => userProjects.id, { onDelete: "cascade" }),
+  orderId: text().notNull().unique(),
+  paymentId: text().unique(),
+  paidAt: timestamp({ withTimezone: true }),
+});
+
 export const incidents = pgTable("incidents", {
   id: uuid().primaryKey().defaultRandom(),
   project: text().notNull(),

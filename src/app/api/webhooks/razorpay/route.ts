@@ -1,13 +1,11 @@
 import { z } from "zod";
 import { syncRazorpayWebhook } from "../../../../lib/project-billing.ts";
-import { razorpayConfig, subscriptionId } from "../../../../lib/razorpay.ts";
+import { orderId, paymentId, razorpayConfig } from "../../../../lib/razorpay.ts";
 import { matchesSignature } from "../../../../lib/signatures.ts";
 
-const envelope = z.object({
-  event: z.string(),
-  payload: z.object({
-    subscription: z.object({ entity: z.object({ id: subscriptionId }) }).optional(),
-  }),
+const envelope = z.object({ event: z.string(), payload: z.unknown() });
+const capturedPayment = z.object({
+  payment: z.object({ entity: z.object({ id: paymentId, order_id: orderId.nullable() }) }),
 });
 
 export async function POST(request: Request) {
@@ -21,12 +19,16 @@ export async function POST(request: Request) {
   }
   const parsed = envelope.safeParse(await new Response(raw).json().catch(() => null));
   if (!parsed.success) return new Response(null, { status: 400 });
-  const { event, payload } = parsed.data;
-  if (event.startsWith("subscription.") && payload.subscription) {
-    try {
-      await syncRazorpayWebhook(config, payload.subscription.entity.id);
-    } catch {
-      return new Response(null, { status: 503 });
+  if (parsed.data.event === "payment.captured") {
+    const payment = capturedPayment.safeParse(parsed.data.payload);
+    if (!payment.success) return new Response(null, { status: 400 });
+    const { id, order_id } = payment.data.payment.entity;
+    if (order_id) {
+      try {
+        await syncRazorpayWebhook(config, order_id, id);
+      } catch {
+        return new Response(null, { status: 503 });
+      }
     }
   }
   return new Response(null, { status: 204 });

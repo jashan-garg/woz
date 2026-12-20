@@ -1,38 +1,34 @@
 import { z } from "zod";
 
-export const subscriptionId = z.string().regex(/^sub_[A-Za-z0-9]+$/);
-const planId = z.string().regex(/^plan_[A-Za-z0-9]+$/);
-const subscription = z.object({
-  id: subscriptionId,
-  plan_id: planId,
-  quantity: z.literal(1),
-  status: z.enum(["created", "authenticated", "active", "pending", "halted", "cancelled", "completed", "expired", "paused"]),
-  current_end: z.number().int().positive().nullish(),
-  paid_count: z.number().int().nonnegative(),
+export const agentPricePaise = 100_000;
+export const orderId = z.string().regex(/^order_[A-Za-z0-9]+$/);
+export const paymentId = z.string().regex(/^pay_[A-Za-z0-9]+$/);
+
+const order = z.object({
+  id: orderId,
+  amount: z.literal(agentPricePaise),
+  currency: z.literal("INR"),
+  receipt: z.string(),
 });
-const plan = z.object({
-  id: planId,
-  period: z.literal("monthly"),
-  interval: z.literal(1),
-  item: z.object({ amount: z.literal(100_000), currency: z.literal("INR") }),
+
+const payment = z.object({
+  id: paymentId,
+  order_id: orderId.nullable(),
+  amount: z.number().int(),
+  currency: z.string(),
+  status: z.string(),
+  amount_refunded: z.number().int(),
 });
 
 export function razorpayConfig() {
   const keyId = process.env.RAZORPAY_KEY_ID;
   const secret = process.env.RAZORPAY_KEY_SECRET;
-  const monthlyPlan = planId.safeParse(process.env.RAZORPAY_PLAN_ID).data;
-  if (!keyId || !/^rzp_test_[A-Za-z0-9]+$/.test(keyId) || !secret || !monthlyPlan) return null;
-  return { keyId, secret, planId: monthlyPlan };
+  if (!keyId || !/^rzp_test_[A-Za-z0-9]+$/.test(keyId) || !secret) return null;
+  return { keyId, secret };
 }
 
 export type RazorpayConfig = NonNullable<ReturnType<typeof razorpayConfig>>;
-export type RazorpaySubscription = z.infer<typeof subscription>;
-
-export class RazorpayError extends Error {
-  constructor(public status: number) {
-    super("Razorpay could not complete the request.");
-  }
-}
+export type RazorpayPayment = z.infer<typeof payment>;
 
 async function razorpayRequest<T>(
   config: RazorpayConfig, path: string, schema: z.ZodType<T>, body?: object,
@@ -46,36 +42,31 @@ async function razorpayRequest<T>(
     body: body && JSON.stringify(body),
     cache: "no-store",
     redirect: "error",
-    signal: AbortSignal.timeout(4000),
+    signal: AbortSignal.timeout(6000),
   });
-  if (!response.ok) throw new RazorpayError(response.status);
-  const parsed = schema.safeParse(await response.json());
-  if (!parsed.success) throw new RazorpayError(502);
-  return parsed.data;
+  if (!response.ok) throw new Error("Razorpay returned HTTP " + response.status);
+  return schema.parse(await response.json());
 }
 
-export async function checkRazorpayPlan(config: RazorpayConfig) {
-  const monthlyPlan = await razorpayRequest(config, "plans/" + config.planId, plan);
-  if (monthlyPlan.id !== config.planId) throw new RazorpayError(502);
+export async function projectRazorpayOrder(config: RazorpayConfig, receipt: string) {
+  const existing = await razorpayRequest(
+    config, "orders?" + new URLSearchParams({ receipt }), z.object({ items: z.array(order) }),
+  );
+  const remote = existing.items.find((item) => item.receipt === receipt) ??
+    await razorpayRequest(config, "orders", order, {
+      amount: agentPricePaise, currency: "INR", receipt, partial_payment: false,
+    });
+  if (remote.receipt !== receipt) throw new Error("Razorpay order receipt mismatch.");
+  return remote;
 }
 
-export function createRazorpaySubscription(config: RazorpayConfig, checkoutId: string, expiresAt: Date) {
-  return razorpayRequest(config, "subscriptions", subscription, {
-    plan_id: config.planId,
-    quantity: 1,
-    total_count: 12,
-    expire_by: Math.floor(expiresAt.getTime() / 1000),
-    customer_notify: false,
-    notes: { woz_checkout_id: checkoutId },
-  });
+export function fetchRazorpayPayment(config: RazorpayConfig, id: string) {
+  return razorpayRequest(config, "payments/" + paymentId.parse(id), payment);
 }
 
-export function fetchRazorpaySubscription(config: RazorpayConfig, id: string) {
-  return razorpayRequest(config, "subscriptions/" + subscriptionId.parse(id), subscription);
-}
-
-export function cancelRazorpaySubscription(config: RazorpayConfig, id: string) {
-  return razorpayRequest(config, "subscriptions/" + subscriptionId.parse(id) + "/cancel", subscription, {
-    cancel_at_cycle_end: false,
-  });
+export async function fetchRazorpayOrderPayments(config: RazorpayConfig, id: string) {
+  const result = await razorpayRequest(
+    config, "orders/" + orderId.parse(id) + "/payments", z.object({ items: z.array(payment) }),
+  );
+  return result.items;
 }

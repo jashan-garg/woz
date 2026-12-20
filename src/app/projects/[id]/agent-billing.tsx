@@ -8,12 +8,14 @@ import styles from '../projects.module.css';
 
 type CheckoutPayment = {
     razorpay_payment_id: string;
-    razorpay_subscription_id: string;
+    razorpay_order_id: string;
     razorpay_signature: string;
 };
 type CheckoutOptions = {
     key: string;
-    subscription_id: string;
+    order_id: string;
+    amount: number;
+    currency: 'INR';
     name: string;
     description: string;
     handler: (payment: CheckoutPayment) => void;
@@ -27,35 +29,20 @@ declare global {
     }
 }
 
-const statusLabels: Record<string, string> = {
-    creating: 'Preparing checkout',
-    created: 'Awaiting test payment',
-    authenticated: 'Awaiting first charge',
-    active: 'Awaiting payment confirmation',
-    pending: 'Payment retry pending',
-    halted: 'Payments halted',
-    paused: 'Subscription paused',
-    cancelled: 'Subscription cancelled',
-    completed: 'Subscription completed',
-    expired: 'Checkout expired',
-};
-
-export function AgentBilling({ projectId, configured, archived, preview, status, hasSubscription, paidUntil, canStart }: {
+export function AgentBilling({ projectId, configured, archived, preview, hasOrder, paid }: {
     projectId: string;
     configured: boolean;
     archived: boolean;
     preview: boolean;
-    status: string | null;
-    hasSubscription: boolean;
-    paidUntil: string | null;
-    canStart: boolean;
+    hasOrder: boolean;
+    paid: boolean;
 }) {
     const router = useRouter();
     const [pending, setPending] = useState(false);
     const [loaded, setLoaded] = useState(false);
     const [message, setMessage] = useState('');
 
-    async function manage(kind: 'start' | 'refresh' | 'cancel') {
+    async function manage(kind: 'start' | 'refresh') {
         setPending(true);
         setMessage('');
         let checkoutOpen = false;
@@ -69,15 +56,21 @@ export function AgentBilling({ projectId, configured, archived, preview, status,
             if (result.checkout && window.Razorpay) {
                 const checkout = new window.Razorpay({
                     key: result.checkout.key,
-                    subscription_id: result.checkout.subscriptionId,
+                    order_id: result.checkout.orderId,
+                    amount: result.checkout.amount,
+                    currency: 'INR',
                     name: 'Woz',
-                    description: 'One project agent · ₹1,000 per month',
+                    description: 'One-time activation for one project agent',
                     handler: (payment) => { void verify(payment); },
                     modal: { ondismiss: () => { setPending(false); router.refresh(); } },
                 });
                 checkout.on('payment.failed', () => setMessage('Test payment failed. You can retry in Razorpay Checkout.'));
                 checkout.open();
                 checkoutOpen = true;
+            } else if (result.active) {
+                setMessage('Test payment verified. Your project agent is active.');
+            } else if (kind === 'refresh') {
+                setMessage('Razorpay has yet to confirm the test payment.');
             }
         } catch {
             setMessage('Could not complete the billing request. Refresh the billing status before trying again.');
@@ -91,11 +84,11 @@ export function AgentBilling({ projectId, configured, archived, preview, status,
         try {
             const result = await changeProjectBilling(projectId, {
                 kind: 'verify', paymentId: payment.razorpay_payment_id,
-                subscriptionId: payment.razorpay_subscription_id, signature: payment.razorpay_signature,
+                orderId: payment.razorpay_order_id, signature: payment.razorpay_signature,
             });
             setMessage(result.error ?? (result.active
                 ? 'Test payment verified. Your project agent is active.'
-                : 'Test checkout verified. Refresh billing status after Razorpay confirms the first charge.'));
+                : 'Checkout verified. Refresh billing status after Razorpay confirms the payment.'));
             router.refresh();
         } catch {
             setMessage('Could not confirm the payment yet. Refresh billing status to check the result.');
@@ -104,37 +97,29 @@ export function AgentBilling({ projectId, configured, archived, preview, status,
         }
     }
 
-    const canCancel = hasSubscription && !['cancelled', 'expired', 'completed'].includes(status ?? '');
-    const label = paidUntil ? 'Test subscription active'
-        : status ? statusLabels[status] : preview ? 'Preview access' : 'Agent inactive';
+    const label = paid ? 'Test payment complete'
+        : hasOrder ? 'Awaiting test payment' : preview ? 'Preview access' : 'Agent inactive';
 
     return (
         <section className={`${styles.settingsRow} ${styles.billing}`} aria-labelledby="agent-billing">
             <div>
                 <h2 id="agent-billing">Billing</h2>
-                <p><strong>₹1,000 per month</strong> · One agent per project</p>
+                <p><strong>₹1,000 one-time</strong> · One agent per project</p>
                 <p>Razorpay Test Mode · No real charges</p>
-                {canStart && configured && !archived && <p>Up to 12 monthly test payments. Cancel anytime.</p>}
-                <p>{label}{paidUntil ? ` · Paid through ${paidUntil}` : ''}</p>
-                {!configured && <p>Test checkout is unavailable until Razorpay is configured.</p>}
+                <p>{label}</p>
+                {!paid && !configured && <p>Test checkout is unavailable until Razorpay is configured.</p>}
                 {message && <p role="status">{message}</p>}
             </div>
-            {configured && !archived && (
+            {configured && !archived && !paid && (
                 <div className={styles.billingActions}>
-                    {canStart && <>
-                        <Script src="https://checkout.razorpay.com/v1/checkout.js"
-                            onReady={() => setLoaded(true)} onError={() => setMessage('Razorpay Checkout could not load. Reload this page to try again.')} />
-                        <button type="button" className={styles.primary} disabled={pending || !loaded}
-                            onClick={() => void manage('start')}>
-                            {status === 'created' ? 'Resume test checkout' : 'Subscribe in Test Mode'}
-                        </button>
-                    </>}
-                    {hasSubscription && <button type="button" className={styles.secondaryButton} disabled={pending}
+                    <Script src="https://checkout.razorpay.com/v1/checkout.js"
+                        onReady={() => setLoaded(true)} onError={() => setMessage('Razorpay Checkout could not load. Reload this page to try again.')} />
+                    <button type="button" className={styles.primary} disabled={pending || !loaded}
+                        onClick={() => void manage('start')}>
+                        {hasOrder ? 'Resume test checkout' : 'Pay ₹1,000 in Test Mode'}
+                    </button>
+                    {hasOrder && <button type="button" className={styles.secondaryButton} disabled={pending}
                         onClick={() => void manage('refresh')}>Refresh billing status</button>}
-                    {canCancel && <button type="button" className={styles.secondaryButton} disabled={pending}
-                        onClick={() => void manage('cancel')}>
-                        {status === 'created' ? 'Cancel test checkout' : 'Cancel test subscription'}
-                    </button>}
                 </div>
             )}
         </section>

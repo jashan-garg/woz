@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { z } from 'zod';
 import { agentModel } from '../../../lib/config.ts';
 import { database } from '../../../lib/db.ts';
-import { hasOpenSubscription, projectBilling } from '../../../lib/project-billing.ts';
+import { projectBilling } from '../../../lib/project-billing.ts';
 import { ownedProject, requireProjectUser } from '../../../lib/projects.ts';
 import { razorpayConfig } from '../../../lib/razorpay.ts';
 import { userProjects } from '../../../lib/schema.ts';
@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: 'Project settings' };
 
 export default async function ProjectPage({ params, searchParams }: {
     params: Promise<{ id: string }>;
-    searchParams: Promise<{ slack?: string | string[]; billing?: string | string[] }>;
+    searchParams: Promise<{ slack?: string | string[] }>;
 }) {
     const user = await requireProjectUser();
     const { id } = await params;
@@ -28,10 +28,8 @@ export default async function ProjectPage({ params, searchParams }: {
     if (!project) notFound();
 
     const archived = Boolean(project.archivedAt);
-    const [{ slack, billing: billingNotice }, [billing]] = await Promise.all([searchParams, projectBilling(project.id)]);
-    const paidUntil = billing?.paidUntil && billing.paidUntil.getTime() > Date.now()
-        ? new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' }).format(billing.paidUntil)
-        : null;
+    const [{ slack }, [billing]] = await Promise.all([searchParams, projectBilling(project.id)]);
+    const paid = Boolean(billing?.paidAt);
     const preview = !project.agentBillingRequired;
     return (
         <div className={styles.settings}>
@@ -45,12 +43,11 @@ export default async function ProjectPage({ params, searchParams }: {
                 repository: project.repository,
             }} />
             <section className={styles.settingsRow} aria-label="Agent">
-                <div><h2>Agent</h2><p>{archived ? 'Archived' : paidUntil ? 'Active' : preview ? 'Preview access' : 'Subscribe to activate'}</p></div>
+                <div><h2>Agent</h2><p>{archived ? 'Archived' : paid ? 'Active' : preview ? 'Preview access' : 'Payment required'}</p></div>
                 <code>{agentModel}</code>
             </section>
             <AgentBilling projectId={project.id} configured={Boolean(razorpayConfig())} archived={archived} preview={preview}
-                status={billing?.status ?? null} hasSubscription={Boolean(billing?.subscriptionId)} paidUntil={paidUntil}
-                canStart={!hasOpenSubscription(billing) || (billing?.status === 'created' && billing.checkoutExpiresAt.getTime() > Date.now())} />
+                hasOrder={Boolean(billing)} paid={paid} />
             <SlackSettings projectId={project.id} archived={archived} status={typeof slack === "string" ? slack : undefined} />
             <section className={styles.settingsRow} aria-label="VS Code">
                 <div><h2>VS Code</h2><p>Link a workspace for chat and code review.</p></div>
@@ -60,7 +57,6 @@ export default async function ProjectPage({ params, searchParams }: {
                 <div>
                     <h2>{archived ? 'Archived project' : 'Archive project'}</h2>
                     <p>{archived ? 'Restore this project to your active list.' : 'Move this project to your archive.'}</p>
-                    {billingNotice === 'cancel-first' && <p role="status">Cancel the test subscription before archiving this project.</p>}
                 </div>
                 <form action={setProjectArchived.bind(null, project.id, !archived)}>
                     <button className={styles.secondaryButton}>{archived ? 'Restore project' : 'Archive project'}</button>

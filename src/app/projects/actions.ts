@@ -4,7 +4,6 @@ import { notFound, redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { database } from '../../lib/db.ts';
-import { hasOpenSubscription, projectBilling } from '../../lib/project-billing.ts';
 import { ownedProject, requireProjectUser } from '../../lib/projects.ts';
 import { userProjects } from '../../lib/schema.ts';
 
@@ -54,20 +53,9 @@ export async function setProjectArchived(id: string, archived: boolean) {
     const user = await requireProjectUser();
     if (!z.uuid().safeParse(id).success || typeof archived !== 'boolean') notFound();
     const now = new Date();
-    const result = await database().transaction(async (tx) => {
-        const [project] = await tx.select({ id: userProjects.id }).from(userProjects)
-            .where(ownedProject(id, user.id)).for('update');
-        if (!project) return 'missing';
-        if (archived) {
-            const [billing] = await projectBilling(id, tx);
-            if (hasOpenSubscription(billing)) return 'subscription';
-        }
-        await tx.update(userProjects).set({ archivedAt: archived ? now : null, updatedAt: now })
-            .where(ownedProject(id, user.id));
-        return 'updated';
-    });
-    if (result === 'missing') notFound();
-    if (result === 'subscription') redirect(`/projects/${id}?billing=cancel-first`);
+    const [updated] = await database().update(userProjects).set({ archivedAt: archived ? now : null, updatedAt: now })
+        .where(ownedProject(id, user.id)).returning({ id: userProjects.id });
+    if (!updated) notFound();
 
     revalidatePath('/projects');
     redirect(archived ? '/projects?view=archived' : '/projects');
