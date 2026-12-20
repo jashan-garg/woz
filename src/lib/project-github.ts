@@ -1,17 +1,30 @@
 import { z } from "zod";
 import { commitSha, github } from "./github.ts";
-import { type GitHubSource } from "./project-incident-sources.ts";
+import { projectTestPaths, sandboxFile, type GitHubSource } from "./project-incident-sources.ts";
 
 const deployment = z.object({ id: z.number().int().positive(), sha: commitSha, environment: z.string() });
-const deploymentStatus = z.object({ state: z.string() });
+const deploymentStatus = z.object({
+  state: z.string(),
+  environment_url: z.string().nullable().optional(),
+});
 const file = z.object({ type: z.literal("file"), encoding: z.literal("base64"), content: z.string().max(28_000) });
 
-async function readFile(source: GitHubSource, path: string, ref: string) {
+export async function readProjectFile(source: GitHubSource, path: string, ref: string) {
+  sandboxFile.parse(path);
   const query = new URLSearchParams({ ref });
   const data = await github(`/repos/${source.repository}/contents/${path}?${query}`, source.token);
-  const contents = Buffer.from(file.parse(data).content, "base64").toString("utf8");
-  if (contents.length > 16_000 || contents.includes("\u0000")) throw new Error("GitHub source must be a small text file.");
+  const bytes = Buffer.from(file.parse(data).content, "base64");
+  const contents = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  if (bytes.length > 16_000 || contents.includes("\u0000")) throw new Error("GitHub source must be a small text file.");
   return contents;
+}
+
+async function readTestBundle(source: GitHubSource, ref: string) {
+  const { tests, files } = projectTestPaths(source);
+  const entries = await Promise.all(files.map(async (path) => [path, await readProjectFile(source, path, ref)] as const));
+  const bytes = entries.reduce((total, [, contents]) => total + Buffer.byteLength(contents), 0);
+  if (bytes > 96_000) throw new Error("The project test bundle exceeds 96 KB.");
+  return { files: Object.fromEntries(entries), testPaths: tests };
 }
 
 export async function verifyGitHubSource(source: GitHubSource, environment: string) {
@@ -21,8 +34,7 @@ export async function verifyGitHubSource(source: GitHubSource, environment: stri
   const query = new URLSearchParams({ environment, per_page: "1" });
   const [deployments] = await Promise.all([
     github(`/repos/${source.repository}/deployments?${query}`, source.token),
-    readFile(source, source.sourcePath, metadata.default_branch),
-    readFile(source, source.testPath, metadata.default_branch),
+    readTestBundle(source, metadata.default_branch),
   ]);
   z.array(deployment).parse(deployments);
 }
@@ -41,13 +53,25 @@ export async function readProjectRelease(source: GitHubSource, sha: string, envi
     }));
   if (!statuses.some(Boolean)) return null;
 
-  const [code, test] = await Promise.all([
-    readFile(source, source.sourcePath, revision), readFile(source, source.testPath, revision),
-  ]);
   return {
-    source: code,
-    test,
+    ...await readTestBundle(source, revision),
     revisionUrl: `https://github.com/${source.repository}/commit/${revision}`,
     deploymentUrl: `https://github.com/${source.repository}/deployments`,
   };
+}
+
+export async function readCurrentProjectDeployment(source: GitHubSource, environment: string) {
+  const query = new URLSearchParams({ environment, per_page: "8" });
+  const deployments = z.array(deployment).parse(await github(
+    `/repos/${source.repository}/deployments?${query}`, source.token,
+  ));
+  const matches = await Promise.all(deployments.filter((entry) => entry.environment === environment).map(async (entry) => {
+    const [status] = z.array(deploymentStatus).parse(await github(
+      `/repos/${source.repository}/deployments/${entry.id}/statuses?per_page=1`, source.token,
+    ));
+    return status?.state === "success"
+      ? { sha: entry.sha, url: status.environment_url || null }
+      : null;
+  }));
+  return matches.find((entry) => entry !== null) ?? null;
 }

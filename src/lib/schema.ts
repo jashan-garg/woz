@@ -60,6 +60,8 @@ export const projectIncidentSources = pgTable("project_incident_sources", {
   service: text(),
   github: text(),
   grafana: text(),
+  apiCheckedAt: timestamp({ withTimezone: true }),
+  upgradesCheckedAt: timestamp({ withTimezone: true }),
 });
 
 export const incidents = pgTable("incidents", {

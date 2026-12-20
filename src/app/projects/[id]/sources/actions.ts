@@ -24,6 +24,10 @@ async function activeProject(id: string) {
     return { scope, environment: project.environment };
 }
 
+function filePaths(value: FormDataEntryValue | null) {
+    return typeof value === 'string' ? value.split(/\r?\n/).map((path) => path.trim()).filter(Boolean) : [];
+}
+
 export async function saveIncidentSource(
     id: string, provider: 'github' | 'grafana', _state: SourceState, form: FormData,
 ): Promise<SourceState> {
@@ -32,15 +36,17 @@ export async function saveIncidentSource(
 
     let connection: { repository?: string; github?: string; grafana?: string; environment?: string; service?: string };
     if (provider === 'github') {
+        const [testPath, ...additionalTestPaths] = filePaths(form.get('testPath'));
         const parsed = githubSource.safeParse({
             repository: form.get('repository'), token: form.get('token'),
-            sourcePath: form.get('sourcePath'), testPath: form.get('testPath'),
+            sourcePath: form.get('sourcePath'), testPath, additionalTestPaths,
+            supportPaths: filePaths(form.get('supportPaths')),
         });
-        if (!parsed.success) return { error: 'Enter the repository, a fine-grained or installation token, and two distinct JavaScript or TypeScript file paths.' };
+        if (!parsed.success) return { error: 'Enter the repository and token, a source file, and up to eight Node test files and sixteen supporting files. Use distinct paths.' };
         try {
             await verifyGitHubSource(parsed.data, environment);
         } catch {
-            return { error: 'GitHub verification failed. Check repository access, the two file paths, and Contents and Deployments read permissions.' };
+            return { error: 'GitHub verification failed. Check repository access, the file paths and bundle size, and Contents and Deployments read permissions.' };
         }
         connection = { repository: parsed.data.repository, github: sealIncidentSource(parsed.data, id, 'github') };
     } else if (provider === 'grafana') {

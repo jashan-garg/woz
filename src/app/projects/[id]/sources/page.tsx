@@ -43,7 +43,7 @@ export default async function IncidentSources({ params }: { params: Promise<{ id
                     ? `Connected to ${project.sourceRepository}`
                     : project.hasGitHub ? 'Reconnect GitHub for the current repository.' : 'Connect your repository.'}</p>
                 {available && <>
-                    <p>Use a fine-grained token limited to this repository with Contents and Deployments read access. GitHub App installation tokens work until expiry. Choose the source and an offline Node test that exercises it.</p>
+                    <p>Use a fine-grained token limited to this repository with Contents and Deployments read access. GitHub App installation tokens work until expiry. Choose a source file to patch and the offline Node tests that exercise it. Add local imports and JSON fixtures as supporting files.</p>
                     <SourceForm projectId={id} provider="github" repository={project.repository} service={null} />
                     {project.hasGitHub && <form action={disconnectIncidentSource.bind(null, id, 'github')}>
                         <button className={styles.secondaryButton}>Disconnect GitHub</button>

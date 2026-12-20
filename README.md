@@ -50,9 +50,16 @@ Set `WOZ_SLACK_TEST_DATABASE_URL` to a disposable loopback Postgres database nam
 
 Set `WOZ_INCIDENT_SOURCES_KEY` to a stable 32-byte key encoded as unpadded Base64URL before deploying Woz. Project credentials are encrypted with this key.
 
-1. Open the project and select **Manage sources**. Connect a GitHub fine-grained token scoped to the repository with read access to Contents and Deployments. Choose a source file and an offline JavaScript or TypeScript test file that exercises it with Node's test runner. The test must run with those two files and Node's built-in modules. Publish successful GitHub deployment statuses using the environment name in Woz.
+1. Open the project and select **Manage sources**. Connect a GitHub fine-grained token scoped to the repository with read access to Contents and Deployments. Choose one JavaScript or TypeScript source file to patch and up to eight offline tests for Node's test runner. List any local imports, JSON fixtures, and package.json needed by the tests as supporting files (up to sixteen). Woz keeps their directory paths and reads all files from the incident's deployed commit. Use Node's built-in modules and keep each file under 16 KB and the bundle under 96 KB. Publish successful GitHub deployment statuses using the environment name in Woz.
 2. Connect the three Grafana Cloud query URLs and tenant IDs with an access-policy token that has `logs:read`, `metrics:read` and `traces:read`. Configure your OpenTelemetry resources with `service.name` and `deployment.environment.name`. Error logs must expose `trace_id`, `release_sha` and the field specified under **Error field in logs**. The error counter must carry `service_name`, `environment` and `outcome="error"` labels.
 3. Link a Slack channel. Send external monitor alerts to the project webhook in **Grafana alert setup** and include `service_name` and `environment` labels matching the connection. The worker records the incident, sends an alert and tests a proposed patch in fresh network-disabled E2B sandboxes. Review the proposal in the Slack thread or under **View incidents**.
+
+## Run project checks
+
+Open an active agent's **Project tools** after connecting GitHub. The tools use the current successful deployment in the project's configured environment.
+
+- **API check** sends one GET request to the public HTTPS origin in the GitHub deployment status's `environment_url`. Enter a relative path like `/quote?quantity=2`, an expected status, and optional text to match in a response body up to 64 KB. Woz reports the status, elapsed time and pass or fail.
+- **Dependency upgrades** compares the selected public npm packages' stable latest versions with their declared ranges in the deployed root `package.json`. GPT-6 Luna suggests an upgrade order and verification steps. Review the results before changing dependencies.
 
 ## Connect VS Code to a project
 

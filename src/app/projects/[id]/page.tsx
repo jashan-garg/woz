@@ -56,6 +56,10 @@ export default async function ProjectPage({ params, searchParams }: {
                     <Link className={styles.secondaryButton} href={`/projects/${project.id}/incidents`}>View incidents</Link>
                 </div>
             </section>
+            <section className={styles.settingsRow} aria-label="Project tools">
+                <div><h2>Project tools</h2><p>Check a deployed API or review dependency upgrades.</p></div>
+                <Link className={styles.secondaryButton} href={`/projects/${project.id}/tools`}>Open tools</Link>
+            </section>
             <section className={styles.settingsRow} aria-label="VS Code">
                 <div><h2>VS Code</h2><p>Link a workspace for chat and code review.</p></div>
                 <Link className={styles.secondaryButton} href={`/projects/${project.id}/vscode`}>Manage connections</Link>

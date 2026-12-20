@@ -38,6 +38,7 @@ export async function github(path: string, token: string, method = "GET") {
   const response = await fetch(`https://api.github.com${path}`, {
     method,
     headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28" },
+    cache: "no-store",
     signal: AbortSignal.timeout(8_000),
     redirect: "error",
   });

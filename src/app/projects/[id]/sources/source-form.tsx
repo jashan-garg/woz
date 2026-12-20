@@ -19,10 +19,13 @@ export function SourceForm({ projectId, provider, repository, service }: {
                 <>
                     <label>Repository <input name="repository" required defaultValue={repository ?? ''} placeholder="owner/repo" /></label>
                     <label>GitHub access token <input type="password" name="token" required autoComplete="new-password" /></label>
-                    <div className={styles.formFields}>
-                        <label>Source file <input name="sourcePath" required placeholder="src/rate.ts" /></label>
-                        <label>Node test file <input name="testPath" required placeholder="src/rate.test.ts" /></label>
-                    </div>
+                    <label>Source file to patch <input name="sourcePath" required maxLength={180} placeholder="src/rate.ts" /></label>
+                    <label>Node test files <span>One path per line, up to 8</span>
+                        <textarea name="testPath" required rows={2} maxLength={1448} placeholder="test/rate.test.ts" />
+                    </label>
+                    <label>Supporting files <span>One path per line, up to 16</span>
+                        <textarea name="supportPaths" rows={2} maxLength={2896} placeholder="src/currency.ts" />
+                    </label>
                 </>
             ) : (
                 <>

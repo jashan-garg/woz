@@ -10,14 +10,27 @@ export function incidentSourcesConfigured() {
 
 export const repoName = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9_.-]{1,100}$/)
   .refine((name) => !name.endsWith("/.") && !name.endsWith("/.."));
-export const incidentFile = z.string().max(180).regex(/^(?:[A-Za-z0-9_][A-Za-z0-9_.-]*\/)*[A-Za-z0-9_][A-Za-z0-9_.-]*\.(?:[cm]?js|[cm]?ts)$/);
-export const githubSource = z.object({
+export const sandboxFile = z.string().max(180).regex(/^(?:[A-Za-z0-9_][A-Za-z0-9_.-]*\/)*[A-Za-z0-9_][A-Za-z0-9_.-]*\.(?:[cm]?js|[cm]?ts|json)$/);
+export const incidentFile = sandboxFile.refine((path) => !path.endsWith(".json"));
+const githubFields = z.object({
   repository: repoName,
   token: z.string().max(4096).regex(/^(?:github_pat_[A-Za-z0-9_]{20,235}|ghs_[A-Za-z0-9_.-]{20,})$/),
   sourcePath: incidentFile,
   testPath: incidentFile,
-}).refine((source) => source.sourcePath !== source.testPath, { message: "Use separate source and test files." });
-export type GitHubSource = z.infer<typeof githubSource>;
+  additionalTestPaths: z.array(incidentFile).max(7).optional(),
+  supportPaths: z.array(sandboxFile).max(16).optional(),
+});
+export type GitHubSource = z.infer<typeof githubFields>;
+
+export const githubSource = githubFields.refine((source) => {
+  const { files } = projectTestPaths(source);
+  return new Set(files).size === files.length;
+}, { message: "List each source, test and supporting file once." });
+
+export function projectTestPaths(source: Pick<GitHubSource, "sourcePath" | "testPath" | "additionalTestPaths" | "supportPaths">) {
+  const tests = [source.testPath, ...(source.additionalTestPaths ?? [])];
+  return { tests, files: [source.sourcePath, ...tests, ...(source.supportPaths ?? [])] };
+}
 
 export const grafanaSource = z.object({
   service: z.string().max(80).regex(/^[A-Za-z0-9_.-]+$/),

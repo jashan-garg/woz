@@ -29,6 +29,7 @@
     "pg-boss": "12.43.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "semver": "^7.8.6",
     "zod": "^4.3.0"
   },
   "devDependencies": {
@@ -37,6 +38,7 @@
     "@types/pg": "^8.15.6",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "@types/semver": "^7.8.0",
     "drizzle-kit": "^0.31.9",
     "tailwindcss": "^4.1.0",
     "typescript": "~5.9.3",
