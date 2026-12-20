@@ -2,7 +2,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { createTwoFilesPatch } from "diff";
 import { openIncidentSource, grafanaSource, githubSource } from "./project-incident-sources.ts";
 import { readProjectRelease } from "./project-github.ts";
-import { collectProjectTelemetry } from "./project-telemetry.ts";
+import { collectProjectTelemetry, retryProjectErrorMetric } from "./project-telemetry.ts";
 import { generateProposal } from "./recovery-proposal.ts";
 import { testProjectSource } from "./sandbox.ts";
 import type { Check, Evidence, Result } from "./schema.ts";
@@ -79,6 +79,10 @@ export async function investigateProject(input: IncidentInput) {
     const patched = tapCounts(after.output);
     if (after.exitCode !== 0 || patched.tests !== original.tests || patched.pass !== original.tests || patched.fail !== 0) {
       return inconclusive("The proposed change did not pass the same repository tests in the sandbox.");
+    }
+
+    if (evidence.errorRequests === null) {
+      evidence = { ...evidence, errorRequests: await retryProjectErrorMetric(grafana, input.environment) };
     }
 
     const result: Result = {

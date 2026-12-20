@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import { commitSha } from "./github.ts";
 import type { GrafanaSource } from "./project-incident-sources.ts";
@@ -90,6 +91,16 @@ async function metricValue(source: GrafanaSource, environment: string) {
   const data = metricResults.parse(await query(source, "metrics", "/api/v1/query", { query: queryText }));
   const value = Number(data.data.result[0]?.value[1]);
   return Number.isFinite(value) ? value : null;
+}
+
+export async function retryProjectErrorMetric(source: GrafanaSource, environment: string) {
+  // A log and trace can arrive before the next metric export. Recheck before posting the report.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const count = await metricValue(source, environment).catch(() => null);
+    if (count !== null) return count;
+    if (attempt < 2) await delay(1000);
+  }
+  return null;
 }
 
 export async function collectProjectTelemetry(source: GrafanaSource, environment: string, startedAt: Date) {
