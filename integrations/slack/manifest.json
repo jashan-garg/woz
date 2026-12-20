@@ -1,0 +1,24 @@
+{
+  "display_information": {
+    "name": "Woz Projects",
+    "description": "Project chat and incident alerts"
+  },
+  "features": {
+    "bot_user": { "display_name": "Woz Projects", "always_online": false }
+  },
+  "oauth_config": {
+    "redirect_urls": ["https://woz-staging.up.railway.app/api/slack/oauth/callback"],
+    "scopes": {
+      "bot": ["incoming-webhook", "chat:write", "app_mentions:read", "channels:read", "groups:read"]
+    }
+  },
+  "settings": {
+    "event_subscriptions": {
+      "request_url": "https://woz-staging.up.railway.app/api/webhooks/slack",
+      "bot_events": ["app_mention"]
+    },
+    "org_deploy_enabled": false,
+    "socket_mode_enabled": false,
+    "token_rotation_enabled": false
+  }
+}

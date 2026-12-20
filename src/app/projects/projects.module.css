@@ -1,0 +1,214 @@
+.header {
+    border-bottom: 1px solid var(--stroke);
+    background: #141a20;
+}
+
+.headerInner, .main {
+    width: min(calc(100% - 2.5rem), 1000px);
+    margin-inline: auto;
+}
+
+.headerInner, .heading, .account, .formActions, .settingsRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.headerInner { min-height: 68px; }
+.account { min-width: 0; }
+.account span, .heading p, .empty p, .settingsRow p, .loginCard p {
+    color: var(--muted);
+}
+.account span {
+    max-width: 34vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.85rem;
+}
+
+.main { padding-block: clamp(2rem, 6vw, 4.5rem); }
+.heading { margin-bottom: 2rem; }
+.heading h1, .loginCard h1 {
+    font-size: clamp(2.25rem, 5vw, 3.35rem);
+    font-weight: 680;
+    letter-spacing: -0.055em;
+}
+.heading p, .loginCard p { margin-top: 0.5rem; }
+
+.primary, .secondaryButton, .google {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.7rem;
+    min-height: 41px;
+    width: fit-content;
+    padding: 0.5rem 0.95rem;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    font-size: 0.89rem;
+    font-weight: 650;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.primary {
+    background: var(--accent);
+    color: #102620;
+}
+.primary:hover { background: #b0ecdf; }
+.primary:disabled { opacity: 0.65; cursor: wait; }
+.billing { flex-wrap: wrap; }
+.billingActions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.billingActions button:disabled { opacity: 0.65; cursor: wait; }
+.secondaryButton {
+    border-color: var(--stroke);
+    color: var(--ink);
+    background: var(--surface);
+}
+.secondaryButton:hover { background: #27323b; }
+.google { background: #eef4f3; color: #162622; margin-top: 1.5rem; }
+.google:hover { background: #cfeee7; }
+
+.tabs {
+    display: flex;
+    gap: 1.25rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--stroke);
+}
+.tabs a {
+    display: flex;
+    gap: 0.5rem;
+    color: var(--muted);
+    padding: 0.65rem 0.05rem;
+    text-decoration: none;
+    border-bottom: 2px solid transparent;
+}
+.tabs a[aria-current] { color: var(--accent); border-color: var(--accent); }
+.tabs span { font-variant-numeric: tabular-nums; }
+
+.projectList, .empty, .form, .settingsRow {
+    border: 1px solid var(--stroke);
+    border-radius: 11px;
+    background: var(--surface);
+}
+.projectList { margin: 0; padding: 0; list-style: none; }
+.projectList li + li { border-top: 1px solid var(--stroke); }
+.projectRow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto;
+    align-items: center;
+    gap: 1rem;
+    min-height: 78px;
+    padding: 0.8rem 1rem;
+    border-radius: 9px;
+    text-decoration: none;
+    color: var(--ink);
+}
+.projectRow:hover { background: #1d292d; }
+.projectIdentity { display: flex; align-items: center; gap: 0.85rem; min-width: 0; }
+.projectIdentity div { min-width: 0; overflow-wrap: anywhere; }
+.projectMark {
+    display: grid;
+    place-items: center;
+    flex: 0 0 38px;
+    height: 38px;
+    border: 1px solid #36594f;
+    border-radius: 8px;
+    background: #1b302d;
+    color: var(--accent);
+    font-weight: 650;
+}
+.repo { display: block; color: var(--muted); font-size: 0.82rem; }
+.environment, .settingsRow code {
+    padding: 0.15rem 0.55rem;
+    border: 1px solid var(--stroke);
+    border-radius: 5px;
+    color: var(--muted);
+    font: 0.78rem/1.5 ui-monospace, monospace;
+    overflow-wrap: anywhere;
+}
+.chevron { color: var(--muted); font-size: 1.4rem; }
+.empty { padding: 2.8rem 1rem; text-align: center; }
+.empty h2 { font-size: 1.1rem; }
+
+.settings { max-width: 680px; margin-inline: auto; overflow-wrap: anywhere; }
+.back { display: inline-block; margin-bottom: 1rem; font-size: 0.9rem; }
+.form { display: grid; gap: 1rem; padding: clamp(1rem, 4vw, 1.65rem); margin-top: 1.25rem; }
+.formFields { display: grid; gap: 1rem; grid-template-columns: 3fr 2fr; }
+.form label { display: block; font-size: 0.9rem; font-weight: 600; }
+.form label span { color: var(--muted); font-weight: 400; margin-left: 0.25rem; }
+.form input, .form textarea {
+    display: block;
+    width: 100%;
+    min-height: 42px;
+    margin-top: 0.38rem;
+    padding: 0.55rem 0.7rem;
+    color: var(--ink);
+    background: var(--background);
+    border: 1px solid var(--stroke);
+    border-radius: 6px;
+    font-weight: 400;
+}
+.form textarea { resize: vertical; }
+.formActions { justify-content: flex-start; }
+.settingsRow { margin-top: 0.85rem; padding: 1.1rem 1.3rem; flex-wrap: wrap; }
+.settingsRow h2 { margin: 0; font-size: 1rem; }
+
+.login {
+    display: grid;
+    place-items: center;
+    min-height: 100svh;
+    padding: 1.25rem;
+    background: radial-gradient(ellipse at 50% 22%, #1a3332, var(--background) 60%);
+}
+.loginCard {
+    width: min(100%, 460px);
+    padding: clamp(1.4rem, 6vw, 3rem);
+    border: 1px solid var(--stroke);
+    border-radius: 14px;
+    background: var(--surface);
+    box-shadow: 0 18px 60px #04070b60;
+}
+.loginCard h1 { margin-top: 2rem; }
+.error, .loginCard p.error { color: #f6b7a5; font-size: 0.9rem; }
+.error:empty { display: none; }
+
+.primary:focus-visible, .secondaryButton:focus-visible, .google:focus-visible,
+.form input:focus-visible, .form textarea:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+}
+
+@media (max-width: 510px) {
+    .heading { align-items: flex-start; flex-direction: column; }
+    .formFields { grid-template-columns: minmax(0, 1fr); }
+    .projectRow { gap: 0.55rem; }
+    .projectMark { display: none; }
+    .environment { max-width: 100px; }
+}
+
+.slackSettings > .settingsRow { align-items: start; }
+.slackActions { display: flex; gap: 0.55rem; flex-wrap: wrap; }
+.slackSettings .error { flex-basis: 100%; color: #f6b7a5; }
+.slackCredentials {
+    margin-top: 0.6rem;
+    padding: 0.85rem 1.25rem;
+    border: 1px solid var(--stroke);
+    border-radius: 10px;
+    background: var(--surface);
+}
+.slackCredentials summary { cursor: pointer; font-weight: 600; }
+.slackCredentials p { color: var(--muted); font-size: 0.9rem; margin-block: 0.65rem; }
+.slackCredentials label { display: block; margin-top: 0.55rem; font-size: 0.85rem; }
+.slackCredentials input {
+    display: block;
+    width: 100%;
+    padding: 0.45rem 0.6rem;
+    border: 1px solid var(--stroke);
+    border-radius: 5px;
+    background: var(--background);
+}
+.sourceForm { margin-top: 0; padding: 0; border: 0; }
+.incidentOutput { overflow: auto; max-height: 28rem; white-space: pre-wrap; }

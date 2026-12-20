@@ -24,7 +24,7 @@ function report(incident: Incident) {
   lines.push(`*Recovery* ${escape(result.recovery)}`);
   if (result.patch) lines.push(`\`\`\`\n${escape(result.patch.slice(0, 1800)).replaceAll("\`", "′")}\n\`\`\``);
   const dashboard = process.env.WOZ_PUBLIC_URL;
-  if (dashboard) lines.push(`<${dashboard.replace(/\/$/, "")}/?incident=${incident.id}|Open incident in Woz>`);
+  if (dashboard) lines.push(`<${dashboard.replace(/\/$/, "")}/incidents?incident=${incident.id}|Open incident in Woz>`);
   return lines.join("\n");
 }
 

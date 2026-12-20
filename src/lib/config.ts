@@ -6,6 +6,8 @@ export const project = {
   sourceFile: "src/quote.ts",
 } as const;
 
+export const agentModel = "gpt-6-luna";
+
 export function required(name: string) {
   const value = process.env[name];
   if (!value) throw new Error(`Missing ${name}`);

@@ -1,0 +1,2 @@
+ALTER TABLE "project_incident_sources" ADD COLUMN "apiCheckedAt" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "project_incident_sources" ADD COLUMN "upgradesCheckedAt" timestamp with time zone;

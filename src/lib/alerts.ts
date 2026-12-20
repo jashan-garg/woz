@@ -21,7 +21,7 @@ export function isProjectAlert({ labels }: Alert) {
   return labels.project === project.id && labels.service_name === project.service && labels.environment === project.environment;
 }
 
-export function incidentKey({ fingerprint, startsAt }: Alert) {
+export function incidentKey<T extends Pick<Alert, "fingerprint" | "startsAt">>({ fingerprint, startsAt }: T) {
   return createHash("sha256").update(`${fingerprint}:${Date.parse(startsAt)}`).digest("hex");
 }
 

@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Woz | Incidents",
-  description: "Incident evidence and recovery proposals for the Woz demo API.",
+  title: { default: "Woz", template: "%s | Woz" },
+  description: "Manage your projects with Woz.",
 };
 
 export default function Layout({ children }: { children: ReactNode }) {
