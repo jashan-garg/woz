@@ -2,10 +2,11 @@
 
 const vscode = require('vscode');
 const { randomBytes, randomUUID } = require('node:crypto');
-const { relative, sep } = require('node:path');
+const { join, relative, sep } = require('node:path');
 const { defaultOrigin, request, wozOrigin } = require('./client.cjs');
 const { relativeFile, workspaceDiff, attachment, stageAttachment, canIncludeActiveFile } = require('./workspace-context.cjs');
-const { projectContext } = require('./project-context.cjs');
+const { projectFiles, formatProjectFiles, sourcePath } = require('./project-context.cjs');
+const { anchoredChanges } = require('./fix-edits.cjs');
 
 const bindingState = 'woz.projectBindings';
 const folderState = 'woz.projectFolder';
@@ -14,6 +15,9 @@ function activate(context) {
     const panel = new ProjectChat(context);
     context.subscriptions.push(
         vscode.window.registerWebviewViewProvider('woz.chat', panel),
+        vscode.workspace.registerTextDocumentContentProvider('woz-fix', {
+            provideTextDocumentContent: (uri) => panel.pendingFix?.documents.get(uri.toString()) ?? '',
+        }),
         vscode.commands.registerCommand('woz.focusChat', () => vscode.commands.executeCommand('woz.chat.focus')),
         vscode.commands.registerCommand('woz.attachSelection', async () => {
             const editor = vscode.window.activeTextEditor;
@@ -38,6 +42,7 @@ class ProjectChat {
         this.binding = null;
         this.turns = [];
         this.attachments = [];
+        this.pendingFix = null;
         this.busy = false;
         this.epoch = 0;
     }
@@ -76,6 +81,7 @@ class ProjectChat {
         this.binding = folder ? this.context.workspaceState.get(bindingState, {})[folder.uri.toString()] || null : null;
         this.turns = [];
         this.attachments = [];
+        this.pendingFix = null;
         this.error = '';
         this.busy = Boolean(this.binding);
         this.render();
@@ -173,6 +179,7 @@ class ProjectChat {
             this.binding = null;
             this.turns = [];
             this.attachments = [];
+            this.pendingFix = null;
         }
     }
 
@@ -217,13 +224,89 @@ class ProjectChat {
         if (epoch === this.epoch) this.attachments = stageAttachment(this.attachments, item);
     }
 
+    async fixDocument(name) {
+        if (!sourcePath(name)) throw new Error('The proposed edit targets an unsupported file.');
+        const folder = this.folder;
+        const file = join(folder.uri.fsPath, name);
+        const uri = vscode.Uri.file(file);
+        const canonicalName = await relativeFile(folder.uri.fsPath, file, this.otherFolderPaths());
+        if (canonicalName !== name || vscode.workspace.getWorkspaceFolder(uri)?.uri.toString() !== folder.uri.toString()) {
+            throw new Error('A proposed edit is outside the linked workspace folder.');
+        }
+        return vscode.workspace.openTextDocument(uri);
+    }
+
+    async prepareFix(turnId, edits, editableFiles, epoch) {
+        const allowed = new Set(editableFiles.map(({ path }) => path));
+        const grouped = new Map();
+        for (const edit of edits) {
+            if (!allowed.has(edit.path) || typeof edit.before !== 'string' || typeof edit.after !== 'string') {
+                throw new Error('Woz returned a change for a file outside the reviewed context.');
+            }
+            const group = grouped.get(edit.path) || [];
+            group.push(edit);
+            grouped.set(edit.path, group);
+        }
+        const files = [];
+        const documents = new Map();
+        const id = randomUUID();
+        for (const [path, group] of grouped) {
+            if (epoch !== this.epoch) return;
+            const document = await this.fixDocument(path);
+            const source = document.getText();
+            const { changes, updated } = anchoredChanges(source, group);
+            const preview = vscode.Uri.from({ scheme: 'woz-fix', authority: id, path: '/' + path });
+            documents.set(preview.toString(), updated);
+            files.push({ path, source, changes, preview });
+        }
+        if (epoch === this.epoch) this.pendingFix = { turnId, files, documents, applied: false };
+    }
+
+    async currentFixDocument(file) {
+        const document = await this.fixDocument(file.path);
+        if (document.getText() !== file.source) {
+            throw new Error(file.path + ' changed after the proposal. Ask Woz to regenerate the fix.');
+        }
+        return document;
+    }
+
+    async previewFix(data, epoch) {
+        const fix = this.pendingFix;
+        const file = fix?.turnId === data.id && !fix.applied && fix.files[data.index];
+        if (!file) return;
+        const document = await this.currentFixDocument(file);
+        if (epoch === this.epoch) {
+            await vscode.commands.executeCommand('vscode.diff', document.uri, file.preview, file.path + ' · Woz fix');
+        }
+    }
+
+    async applyFix(data, epoch) {
+        const fix = this.pendingFix;
+        if (!fix || fix.turnId !== data.id || fix.applied) return;
+        const checked = [];
+        for (const file of fix.files) {
+            if (epoch !== this.epoch) return;
+            checked.push({ file, document: await this.currentFixDocument(file) });
+        }
+        if (epoch !== this.epoch) return;
+        const edit = new vscode.WorkspaceEdit();
+        for (const { file, document } of checked) {
+            if (document.getText() !== file.source) throw new Error(file.path + ' changed after the proposal.');
+            for (const { start, end, replacement } of file.changes) {
+                edit.replace(document.uri, new vscode.Range(document.positionAt(start), document.positionAt(end)), replacement);
+            }
+        }
+        if (!await vscode.workspace.applyEdit(edit)) throw new Error('VS Code could not apply the proposed edits.');
+        fix.applied = true;
+    }
+
     async send(data) {
         const binding = this.binding;
         if (!binding || typeof data.question !== 'string') return;
         const question = data.question.trim();
         if (!question || question.length > 4000) return;
         const epoch = this.epoch;
-        const mode = data.mode === 'review' ? 'review' : 'chat';
+        const mode = data.mode === 'fix' ? 'fix' : data.mode === 'review' ? 'review' : 'chat';
         const attachments = [...this.attachments];
         if (!attachments.length && typeof data.activeFile === 'string') {
             const editor = vscode.window.activeTextEditor;
@@ -238,23 +321,35 @@ class ProjectChat {
             if (source.trim()) attachments.push(attachment('file', name, source));
         }
         const available = Math.min(24_000, 40_000 - attachments.reduce((length, item) => length + item.text.length, 0));
-        if (data.searchProject === true && attachments.length < 3 && available >= 512) {
+        let sources = [];
+        if (data.searchProject === true && (mode === 'fix' || attachments.length < 3) && available >= 512) {
             this.render('Searching linked project…');
             const excludedFile = data.activeFile === null ? this.activeFile() : null;
-            const context = await projectContext(this.folder.uri.fsPath, this.otherFolderPaths(), question, attachments, excludedFile, available)
+            sources = await projectFiles(this.folder.uri.fsPath, this.otherFolderPaths(), question, attachments, excludedFile, available)
                 .catch(() => { throw new Error('Could not search the linked project. Turn off project search to send with your current attachments.'); });
             if (epoch !== this.epoch) return;
-            if (context) attachments.push(attachment('file', 'Linked project source excerpts', context));
         }
-        const body = { id: randomUUID(), threadId: binding.threadId, mode, question, attachments };
-        this.render(mode === 'review' ? 'Reviewing…' : 'Waiting for Woz…');
+        const editableFiles = mode === 'fix' ? [...attachments.filter((item) => item.kind !== 'diff')
+            .map((item) => ({ path: item.kind === 'selection' ? item.name.replace(/:\d+$/, '') : item.name, text: item.text }))
+            .filter(({ path }) => sourcePath(path)), ...sources] : undefined;
+        if (editableFiles && !editableFiles.length) throw new Error('Open a source file or enable project search to propose a fix.');
+        if (!editableFiles && sources.length) attachments.push(attachment('file', 'Linked project source excerpts', formatProjectFiles(sources)));
+        const body = { id: randomUUID(), threadId: binding.threadId, mode, question,
+            attachments: editableFiles ? attachments.filter((item) => item.kind === 'diff') : attachments,
+            ...(editableFiles ? { editableFiles } : {}),
+        };
+        this.render(mode === 'fix' ? 'Preparing a fix…' : mode === 'review' ? 'Reviewing…' : 'Waiting for Woz…');
         const token = await this.getToken(binding);
         if (epoch !== this.epoch) return;
-        const { turn } = await request(binding.origin, '/api/vscode/chat', { method: 'POST', token, body });
+        const { turn: { edits, ...turn } } = await request(binding.origin, '/api/vscode/chat', { method: 'POST', token, body });
         if (epoch === this.epoch) {
             this.turns.push(turn);
             this.attachments = [];
             this.view?.webview.postMessage({ type: 'clearDraft' });
+            if (editableFiles) {
+                this.pendingFix = null;
+                if (Array.isArray(edits) && edits.length && edits.length <= 8) await this.prepareFix(turn.id, edits, editableFiles, epoch);
+            }
         }
     }
 
@@ -267,6 +362,7 @@ class ProjectChat {
             this.binding = binding;
             this.turns = [];
             this.attachments = [];
+            this.pendingFix = null;
         }
     }
 
@@ -292,6 +388,8 @@ class ProjectChat {
                 case 'attachFile': await this.attach('file'); break;
                 case 'attachDiff': await this.attach('diff'); break;
                 case 'send': await this.send(data); break;
+                case 'previewFix': await this.previewFix(data, epoch); break;
+                case 'applyFix': await this.applyFix(data, epoch); break;
                 case 'remove':
                     if (Number.isInteger(data.index)) this.attachments.splice(data.index, 1);
                     break;
@@ -318,6 +416,10 @@ class ProjectChat {
             canChooseFolder: this.folders().length > 1, hasFolder: this.folders().length > 0,
             busy: this.busy, error: this.error, status, turns: this.turns,
             activeFile: this.binding && !this.attachments.length ? this.activeFile() : null,
+            fix: this.pendingFix && {
+                turnId: this.pendingFix.turnId, applied: this.pendingFix.applied,
+                paths: this.pendingFix.files.map(({ path }) => path),
+            },
             attachments: this.attachments.map(({ kind, name, text }) => ({ kind, name, size: text.length })),
         });
     }
@@ -361,7 +463,7 @@ function panelHtml(webview, media) {
     </div>
     <label for="question" class="sr-only">Message Woz</label>
     <textarea id="question" rows="3" required maxlength="4000" placeholder="Ask about this project…"></textarea>
-    <div class="send"><label>Mode <select id="mode"><option value="chat">Chat</option><option value="review">Review</option></select></label>
+    <div class="send"><label>Mode <select id="mode"><option value="chat">Chat</option><option value="review">Review</option><option value="fix">Fix</option></select></label>
     <button id="send" type="submit" class="primary">Send</button></div>
   </form>
 </main>

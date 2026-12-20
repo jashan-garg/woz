@@ -117,7 +117,7 @@ function excerpt(source, terms) {
     return '[Excerpt starting at line ' + (start + 1) + ']\n' + text + '\n[Excerpt ends]';
 }
 
-async function projectContext(folder, otherFolders, question, attachments, excludedFile, characterBudget) {
+async function projectFiles(folder, otherFolders, question, attachments, excludedFile, characterBudget) {
     const root = await realpath(folder);
     const otherRoots = await Promise.all(otherFolders.map((path) => realpath(path)));
     const children = otherRoots.map((path) => relative(root, path).split(sep).join('/')).filter((path) =>
@@ -125,7 +125,7 @@ async function projectContext(folder, otherFolders, question, attachments, exclu
     const blocked = (name) => name === excludedFile || children.some((path) => name === path || name.startsWith(path + '/'));
     const paths = new Set(await catalog(root, blocked));
     const terms = [...new Set(words(question).filter((word) => word.length > 2 && !skipWords.has(word)))].slice(0, 32);
-    if (!paths.size || /^\s*(?:hi|hey|hello|thanks|thank you)[!?.\s]*$/i.test(question)) return '';
+    if (!paths.size || /^\s*(?:hi|hey|hello|thanks|thank you)[!?.\s]*$/i.test(question)) return [];
 
     const explicit = new Set();
     const queue = [];
@@ -166,17 +166,21 @@ async function projectContext(folder, otherFolders, question, attachments, exclu
         if (!source) continue;
         const prefix = 'File: ' + name + '\n';
         const body = excerpt(source, terms);
-        const section = prefix + body;
-        const available = characterBudget - length - 2;
-        if (available < prefix.length + 100) break;
+        const available = characterBudget - length - prefix.length - 2;
+        if (available < 100) break;
         const excerptEnd = '\n[Excerpt ends]';
-        sections.push(section.length <= available ? section : section.slice(0, available - excerptEnd.length) + excerptEnd);
-        length += sections.at(-1).length + 2;
+        const text = body.length <= available ? body : body.slice(0, available - excerptEnd.length) + excerptEnd;
+        sections.push({ path: name, text });
+        length += prefix.length + text.length + 2;
         const dependencies = [...localImports(name, source.text, paths)].filter((dependency) => !visited.has(dependency) && !pending.has(dependency));
         for (const dependency of dependencies) pending.add(dependency);
         queue.unshift(...dependencies);
     }
-    return sections.join('\n\n');
+    return sections;
 }
 
-module.exports = { projectContext };
+function formatProjectFiles(files) {
+    return files.map(({ path, text }) => 'File: ' + path + '\n' + text).join('\n\n');
+}
+
+module.exports = { projectFiles, formatProjectFiles, sourcePath };

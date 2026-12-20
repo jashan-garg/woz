@@ -54,6 +54,8 @@ Each workspace folder has its own connection and chat. Use **Switch folder** in 
 
 **Search linked project files** adds relevant source excerpts from the selected folder and follows relative JavaScript and TypeScript imports. GPT-6 Luna uses those excerpts to answer questions that span files.
 
+Choose **Fix** to request edits to existing project files, inspect the diffs, and apply the proposal in VS Code.
+
 Run `pnpm db:migrate` before serving the extension routes. The extension defaults to Railway staging. For a local server, set `woz.serverUrl` in VS Code user settings to your Woz origin. See [the extension README](integrations/vscode/README.md) for packaging and verification.
 
 ## Connect hosted staging

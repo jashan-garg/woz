@@ -9,6 +9,8 @@ Chat with GPT-6 Luna about the Woz project linked to your workspace folder. Ask 
 
 **Search linked project files** finds relevant source excerpts and follows relative JavaScript and TypeScript imports. It searches the selected workspace folder and filters ignored untracked files, generated directories, and other workspace roots. Turn it off above the composer to share just your selected context.
 
+Use **Fix** to propose changes to the existing project files used for the answer. Open each **Preview** to see the diff, then choose **Apply changes** to edit your workspace in VS Code. Save the changed files when ready. If a file changes after a proposal, generate an updated fix before applying it.
+
 Use **Switch folder** in a multi-root workspace and **New chat** to start a fresh conversation. Each folder can link to one project. The extension uses VS Code Secret Storage for the connection credential. The dashboard lets you revoke a connection.
 
 For a local Woz instance, set `woz.serverUrl` in VS Code user settings. The connection keeps the origin used during pairing.

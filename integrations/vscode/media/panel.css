@@ -46,6 +46,9 @@ nav { display: flex; gap: 5px; justify-content: flex-end; padding: 4px 8px; }
 .replyHeading { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
 .speaker { font-size: 0.85rem; }
 .messageText { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 4px; }
+.fixControls { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.fixControls button { overflow-wrap: anywhere; }
+.fixApplied { color: var(--vscode-descriptionForeground); }
 #composer { display: grid; gap: 7px; padding: 8px; border-top: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); }
 .activeFile { display: flex; align-items: baseline; gap: 5px; overflow-wrap: anywhere; color: var(--vscode-descriptionForeground); }
 .activeFile input { margin: 0; accent-color: var(--vscode-button-background); }

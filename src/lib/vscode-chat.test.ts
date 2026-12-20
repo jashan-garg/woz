@@ -105,4 +105,40 @@ describe.skipIf(!testDatabase)("VS Code project integration", () => {
     expect((await connection(request("/connect", "GET", tokenA))).status).toBe(401);
     expect((await disconnect(request("/connect", "DELETE", tokenA))).status).toBe(204);
   });
+
+  it("offers anchored edits for supplied project files and rejects out-of-context edits", async () => {
+    const [project] = await database().insert(userProjects).values({
+      name: "Fix fixture", ownerSubject: "fix-owner", environment: "staging",
+    }).returning({ id: userProjects.id });
+    const code = await issueVscodeCode(project.id, "fix-owner");
+    const token = newToken();
+    const paired = await connect(request("/connect", "POST", undefined, { code, token, workspaceName: "fixture" }));
+    expect(paired.status).toBe(200);
+    const path = "src/calculate.ts";
+    const before = "return count * 11;";
+    const after = "return count * 12;";
+    let returnedPath = path;
+    vi.stubGlobal("fetch", vi.fn(async (_url: string | URL, init?: RequestInit) => {
+      const call = JSON.parse(String(init?.body));
+      expect(call).toMatchObject({ model: "gpt-6-luna", store: false, text: { format: { type: "json_schema" } } });
+      expect(JSON.parse(call.input)).toMatchObject({ project: { id: project.id }, editableFiles: [{ path, text: before }] });
+      return Response.json({
+        id: "resp_fixture", object: "response", status: "completed",
+        output: [{ id: "msg_fixture", type: "message", status: "completed", role: "assistant",
+          content: [{ type: "output_text", text: JSON.stringify({
+            summary: "Corrected the multiplier.", edits: [{ path: returnedPath, before, after }],
+          }), annotations: [] }] }],
+      });
+    }));
+    const threadId = randomUUID();
+    const submit = () => chat(request("/chat", "POST", token, {
+      id: randomUUID(), threadId, mode: "fix", question: "Use 12 per unit.", attachments: [],
+      editableFiles: [{ path, text: before }],
+    }));
+    expect(await (await submit()).json()).toMatchObject({ turn: { edits: [{ path, before, after }] } });
+    returnedPath = "src/other-project.ts";
+    expect(await (await submit()).json()).toMatchObject({ turn: { edits: [] } });
+    const transcript = await history(request("/chat?threadId=" + threadId, "GET", token));
+    expect(await transcript.text()).not.toMatch(/return count|other-project/);
+  });
 });

@@ -6,7 +6,7 @@ const { mkdir, mkdtemp, rm, symlink, writeFile } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { test } = require('node:test');
-const { projectContext } = require('../project-context.cjs');
+const { projectFiles, formatProjectFiles } = require('../project-context.cjs');
 
 test('project search selects relevant code and follows imports within the linked folder', async (t) => {
     const temp = await mkdtemp(join(tmpdir(), 'woz-source-'));
@@ -30,16 +30,16 @@ test('project search selects relevant code and follows imports within the linked
     await symlink(join(beta, 'route.ts'), join(root, 'src', 'link.ts'), 'file');
     execFileSync('git', ['init', '--quiet'], { cwd: temp });
 
-    const context = await projectContext(root, [nested, beta], 'Explain what quoteRoute calls', [], null, 2000);
+    const context = formatProjectFiles(await projectFiles(root, [nested, beta], 'Explain what quoteRoute calls', [], null, 2000));
     assert.match(context, /File: src\/quoteRoute\.ts/);
     assert.match(context, /File: src\/pricing\.ts/);
     assert.match(context, /File: src\/money\.ts[\s\S]*ALPHA_UNIT_PRICE/);
     assert.doesNotMatch(context, /GIT_IGNORED|CREDENTIALS|BETA_PRIVATE|NESTED_PRIVATE/);
     assert.ok(context.length <= 2000);
 
-    const excluded = await projectContext(root, [nested, beta], 'Explain the quoteRoute and its price',
-        [], 'src/quoteRoute.ts', 800);
+    const excluded = formatProjectFiles(await projectFiles(root, [nested, beta], 'Explain the quoteRoute and its price',
+        [], 'src/quoteRoute.ts', 800));
     assert.doesNotMatch(excluded, /File: src\/quoteRoute\.ts/);
     assert.match(excluded, /File: src\/pricing\.ts/);
-    assert.equal(await projectContext(root, [nested, beta], 'hi!', [], null, 2000), '');
+    assert.deepEqual(await projectFiles(root, [nested, beta], 'hi!', [], null, 2000), []);
 });
