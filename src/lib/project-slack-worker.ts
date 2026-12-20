@@ -11,7 +11,7 @@ type Tx = Parameters<Parameters<ReturnType<typeof database>["transaction"]>[0]>[
 type Project = typeof userProjects.$inferSelect;
 type Post = (text: string, threadTs?: string) => Promise<string>;
 
-async function deliver(linkId: string, send: (tx: Tx, project: Project, post: Post) => Promise<void>) {
+export async function deliverToProjectSlack(linkId: string, send: (tx: Tx, project: Project, post: Post) => Promise<void>) {
   const db = database();
   const [target] = await db.select({ projectId: projectSlackLinks.projectId }).from(projectSlackLinks)
     .where(eq(projectSlackLinks.id, linkId));
@@ -41,7 +41,7 @@ async function deliver(linkId: string, send: (tx: Tx, project: Project, post: Po
 
 async function deliverAlerts(linkId: string, alertId: string) {
   const scope = and(eq(projectSlackAlerts.linkId, linkId), eq(projectSlackAlerts.id, alertId));
-  await deliver(linkId, async (tx, project, post) => {
+  await deliverToProjectSlack(linkId, async (tx, project, post) => {
     const [alert] = await tx.select().from(projectSlackAlerts).where(scope);
     if (!alert || alert.slackTs) return;
     const thread = await post(
@@ -49,7 +49,7 @@ async function deliverAlerts(linkId: string, alertId: string) {
     );
     await tx.update(projectSlackAlerts).set({ slackTs: thread }).where(scope);
   });
-  await deliver(linkId, async (tx, project, post) => {
+  await deliverToProjectSlack(linkId, async (tx, project, post) => {
     const [alert] = await tx.select().from(projectSlackAlerts).where(scope);
     if (!alert?.slackTs || !alert.resolvedAt || alert.resolutionSentAt) return;
     await post(
@@ -116,7 +116,7 @@ async function answerMention(linkId: string, eventId: string) {
     await db.update(projectSlackMessages).set({ reply }).where(and(scope, isNull(projectSlackMessages.reply)));
   }
 
-  await deliver(linkId, async (tx, _project, post) => {
+  await deliverToProjectSlack(linkId, async (tx, _project, post) => {
     const [message] = await tx.select().from(projectSlackMessages).where(scope);
     if (!message?.reply || message.sentAt) return;
     await post(message.reply, message.threadTs);

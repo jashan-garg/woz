@@ -4,12 +4,13 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { POST as grafanaWebhook } from "../app/api/webhooks/grafana/projects/[linkId]/route.ts";
 import { POST as slackWebhook } from "../app/api/webhooks/slack/route.ts";
-import { closeDatabase, database, projectSlackQueue, queueClient } from "./db.ts";
+import { closeDatabase, database, projectInvestigationQueue, projectSlackQueue, queueClient } from "./db.ts";
+import { githubSource, openIncidentSource, sealIncidentSource } from "./project-incident-sources.ts";
 import { openSlackToken, projectAlertSecret, sealSlackToken, verifySlackRequest } from "./project-slack-api.ts";
-import type { ProjectSlackJob } from "./project-slack-events.ts";
+import type { ProjectInvestigationJob, ProjectSlackJob } from "./project-slack-events.ts";
 import { removeSlackLink, saveSlackLink, SlackChannelConflict, SlackProjectUnavailable } from "./project-slack-links.ts";
 import { processProjectSlackJob } from "./project-slack-worker.ts";
-import { projectSlackLinks, userProjects } from "./schema.ts";
+import { projectIncidentSources, projectSlackLinks, userProjects } from "./schema.ts";
 import { sign } from "./signatures.ts";
 
 const signingSecret = "slack-test-signing-key";
@@ -196,4 +197,49 @@ describe.skipIf(!testDatabase)("project Slack integration", () => {
     expect(generations).toHaveLength(4);
     expect((await alert(linkB.id, linkB.id, "unlinked")).status).toBe(404);
   }, 20_000);
+
+  it("queues investigations once for the project matching both signed alert labels", async () => {
+    vi.stubEnv("WOZ_INCIDENT_SOURCES_KEY", randomBytes(32).toString("base64url"));
+    const db = database();
+    const [first, second] = await db.insert(userProjects).values([
+      { ownerSubject: "incident-owner-a", name: "Rates", environment: "staging", repository: "example/rates" },
+      { ownerSubject: "incident-owner-b", name: "Orders", environment: "staging", repository: "example/orders" },
+    ]).returning();
+    const grant = { token: "xoxb-fixture", botUserId: "UWOZ", appId: "AWOZ", teamId: "TTEST", channelName: "incidents" };
+    await saveSlackLink(first.id, first.ownerSubject, { ...grant, channelId: "CFIRST" });
+    await saveSlackLink(second.id, second.ownerSubject, { ...grant, channelId: "CSECOND" });
+    const [firstLink] = await db.select().from(projectSlackLinks).where(eq(projectSlackLinks.projectId, first.id));
+    const [secondLink] = await db.select().from(projectSlackLinks).where(eq(projectSlackLinks.projectId, second.id));
+    const github = { repository: "example/rates", sourcePath: "src/rate.ts", testPath: "src/rate.test.ts",
+      token: "github_pat_fixture12345678901234567890" };
+    const sealed = sealIncidentSource(github, first.id, "github");
+    expect(openIncidentSource(sealed, first.id, "github", githubSource)).toEqual(github);
+    expect(() => openIncidentSource(sealed, second.id, "github", githubSource)).toThrow();
+    await db.insert(projectIncidentSources).values([
+      { projectId: first.id, github: sealed, grafana: "sealed-first", service: "rates", environment: "staging", repository: "example/rates" },
+      { projectId: second.id, github: "sealed-second", grafana: "sealed-second", service: "orders", environment: "staging", repository: "example/orders" },
+    ]);
+    const startsAt = new Date().toISOString();
+    async function fire(target: string, fingerprint: string, service: string, environment: string) {
+      const raw = JSON.stringify({ alerts: [{ status: "firing", startsAt, fingerprint,
+        labels: { service_name: service, environment } }] });
+      const timestamp = seconds();
+      return grafanaWebhook(new Request(`https://woz.example.test/api/webhooks/grafana/projects/${target}`, {
+        method: "POST", body: raw, headers: {
+          "x-grafana-alerting-timestamp": timestamp,
+          "x-grafana-alerting-signature": sign(projectAlertSecret(target), `${timestamp}:${raw}`),
+        },
+      }), { params: Promise.resolve({ linkId: target }) });
+    }
+    expect((await fire(firstLink.id, "match", "rates", "staging")).status).toBe(202);
+    await fire(firstLink.id, "match", "rates", "staging");
+    await fire(firstLink.id, "wrong-env", "rates", "production");
+    await fire(secondLink.id, "wrong-link", "rates", "staging");
+
+    const boss = await queueClient();
+    const jobs = await boss.fetch<ProjectInvestigationJob>(projectInvestigationQueue, { batchSize: 20 });
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0].data.linkId).toBe(firstLink.id);
+    await boss.complete(projectInvestigationQueue, jobs[0].id);
+  });
 });

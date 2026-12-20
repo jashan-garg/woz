@@ -2,13 +2,15 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { fromDrizzle } from "pg-boss";
 import { z } from "zod";
 import { incidentKey } from "./alerts.ts";
-import { database, projectSlackQueue, queueClient } from "./db.ts";
+import { database, projectInvestigationQueue, projectSlackQueue, queueClient } from "./db.ts";
 import type { SlackMention } from "./project-slack-api.ts";
-import { projectSlackAlerts, projectSlackLinks, projectSlackMessages, userProjects } from "./schema.ts";
+import { projectIncidentSources, projectSlackAlerts, projectSlackLinks, projectSlackMessages, userProjects } from "./schema.ts";
 
 export type ProjectSlackJob =
   | { kind: "mention"; linkId: string; eventId: string }
   | { kind: "alert"; linkId: string; alertId: string };
+
+export type ProjectInvestigationJob = { linkId: string; alertId: string };
 
 export const projectAlertEnvelope = z.object({
   alerts: z.array(z.object({
@@ -16,7 +18,11 @@ export const projectAlertEnvelope = z.object({
     fingerprint: z.string().min(1).max(100),
     startsAt: z.iso.datetime({ offset: true }),
     endsAt: z.iso.datetime({ offset: true }).optional(),
-    labels: z.object({ alertname: z.string().max(1000).optional() }).optional(),
+    labels: z.object({
+      alertname: z.string().max(1000).optional(),
+      service_name: z.string().max(80).optional(),
+      environment: z.string().max(40).optional(),
+    }).optional(),
     annotations: z.object({ summary: z.string().max(5000).optional() }).optional(),
   })).min(1).max(50),
 });
@@ -59,8 +65,12 @@ export async function recordSlackMention({ api_app_id, team_id, event, event_id,
 export async function recordProjectAlerts(linkId: string, alerts: z.infer<typeof projectAlertEnvelope>["alerts"]) {
   const boss = await queueClient();
   return database().transaction(async (tx) => {
-    const [link] = await tx.select({ id: projectSlackLinks.id }).from(projectSlackLinks)
+    const [link] = await tx.select({
+      id: projectSlackLinks.id, sources: projectIncidentSources,
+      repository: userProjects.repository, environment: userProjects.environment,
+    }).from(projectSlackLinks)
       .innerJoin(userProjects, eq(userProjects.id, projectSlackLinks.projectId))
+      .leftJoin(projectIncidentSources, eq(projectIncidentSources.projectId, userProjects.id))
       .where(and(eq(projectSlackLinks.id, linkId), isNull(userProjects.archivedAt)))
       .for("key share", { of: projectSlackLinks });
     if (!link) return false;
@@ -71,7 +81,15 @@ export async function recordProjectAlerts(linkId: string, alerts: z.infer<typeof
       const resolvedAt = alert.status === "resolved" ? new Date(alert.endsAt ?? Date.now()) : null;
       const title = (alert.annotations?.summary?.trim() || alert.labels?.alertname?.trim() || "Grafana alert")
         .replace(/\s+/g, " ").slice(0, 300);
-      let [change] = await tx.insert(projectSlackAlerts).values({ linkId, fingerprint, startedAt, resolvedAt, title })
+      const sources = link.sources;
+      const sourcesRevision = alert.status === "firing" && sources?.github && sources.grafana &&
+        sources.repository === link.repository && sources.environment === link.environment &&
+        alert.labels?.service_name === sources.service && alert.labels?.environment === link.environment
+        ? sources.revision : null;
+      let [change] = await tx.insert(projectSlackAlerts).values({
+        linkId, fingerprint, startedAt, resolvedAt, title, sourcesRevision,
+        investigationStatus: sourcesRevision ? "queued" : null,
+      })
         .onConflictDoNothing().returning({ id: projectSlackAlerts.id });
       if (!change && resolvedAt) {
         [change] = await tx.update(projectSlackAlerts).set({ resolvedAt }).where(and(
@@ -83,6 +101,12 @@ export async function recordProjectAlerts(linkId: string, alerts: z.infer<typeof
         const job: ProjectSlackJob = { kind: "alert", linkId, alertId: change.id };
         if (!await boss.send(projectSlackQueue, job, { db: fromDrizzle(tx, sql) })) {
           throw new Error("Project incident alert was not queued.");
+        }
+        if (sourcesRevision) {
+          const investigation: ProjectInvestigationJob = { linkId, alertId: change.id };
+          if (!await boss.send(projectInvestigationQueue, investigation, { db: fromDrizzle(tx, sql) })) {
+            throw new Error("Project investigation was not queued.");
+          }
         }
       }
     }

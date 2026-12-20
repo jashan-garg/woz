@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { CommandExitError, Sandbox } from "e2b";
 import { isLocal, required } from "./config.ts";
+import { incidentFile } from "./project-incident-sources.ts";
 import type { Check } from "./schema.ts";
 
 const exec = promisify(execFile);
@@ -57,7 +58,11 @@ async function localCheck(source: string) {
   }
 }
 
-async function hostedCheck(source: string) {
+async function hostedCheck(
+  source: string, sourcePath: string, test: string, testPath: string, envs?: Record<string, string>,
+) {
+  incidentFile.parse(sourcePath);
+  incidentFile.parse(testPath);
   const sandbox = await Sandbox.create(required("E2B_TEMPLATE"), {
     apiKey: required("E2B_API_KEY"),
     timeoutMs: 45_000,
@@ -65,15 +70,21 @@ async function hostedCheck(source: string) {
     network: { allowPublicTraffic: false },
   });
   try {
-    const cwd = "/tmp/woz-quote";
+    const cwd = "/tmp/woz-check";
     await sandbox.files.makeDir(cwd);
+    const paths = new Set<string>();
+    for (const file of [sourcePath, testPath]) {
+      const segments = file.split("/").slice(0, -1);
+      for (let i = 1; i <= segments.length; i++) paths.add(segments.slice(0, i).join("/"));
+    }
+    for (const directory of paths) await sandbox.files.makeDir(`${cwd}/${directory}`);
     await sandbox.files.write([
-      { path: `${cwd}/quote.ts`, data: source },
-      { path: `${cwd}/quote.test.ts`, data: testSource },
+      { path: `${cwd}/${sourcePath}`, data: source },
+      { path: `${cwd}/${testPath}`, data: test },
     ]);
     try {
-      const output = await sandbox.commands.run("node --test --test-reporter=tap quote.test.ts", {
-        cwd, envs: { DEMO_QUOTE_REGRESSION: "1" }, timeoutMs: 12_000,
+      const output = await sandbox.commands.run(`node --test --test-reporter=tap ./${testPath}`, {
+        cwd, envs, timeoutMs: 12_000,
       });
       return result(output.exitCode, output.stdout, output.stderr);
     } catch (error) {
@@ -86,5 +97,10 @@ async function hostedCheck(source: string) {
 }
 
 export function testQuote(source: string) {
-  return isLocal() ? localCheck(source) : hostedCheck(source);
+  return isLocal() ? localCheck(source)
+    : hostedCheck(source, "quote.ts", testSource, "quote.test.ts", { DEMO_QUOTE_REGRESSION: "1" });
+}
+
+export function testProjectSource(source: string, sourcePath: string, test: string, testPath: string) {
+  return hostedCheck(source, sourcePath, test, testPath);
 }

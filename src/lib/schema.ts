@@ -52,6 +52,16 @@ export const projectAgentPayments = pgTable("project_agent_payments", {
   paidAt: timestamp({ withTimezone: true }),
 });
 
+export const projectIncidentSources = pgTable("project_incident_sources", {
+  projectId: uuid().primaryKey().references(() => userProjects.id, { onDelete: "cascade" }),
+  revision: uuid().notNull().defaultRandom(),
+  repository: text(),
+  environment: text(),
+  service: text(),
+  github: text(),
+  grafana: text(),
+});
+
 export const incidents = pgTable("incidents", {
   id: uuid().primaryKey().defaultRandom(),
   project: text().notNull(),
@@ -121,6 +131,11 @@ export const projectSlackAlerts = pgTable("project_slack_alerts", {
   resolvedAt: timestamp({ withTimezone: true }),
   slackTs: text(),
   resolutionSentAt: timestamp({ withTimezone: true }),
+  sourcesRevision: uuid(),
+  investigationStatus: text({ enum: ["queued", "proposed", "inconclusive"] }),
+  evidence: jsonb().$type<Evidence>(),
+  result: jsonb().$type<Result>(),
+  reportDeliveredAt: timestamp({ withTimezone: true }),
 }, (table) => [
   uniqueIndex("project_slack_alert_fingerprint").on(table.linkId, table.fingerprint),
   index("project_slack_alert_recent").on(table.linkId, table.startedAt),

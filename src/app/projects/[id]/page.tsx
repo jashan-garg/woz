@@ -49,6 +49,13 @@ export default async function ProjectPage({ params, searchParams }: {
             <AgentBilling projectId={project.id} configured={Boolean(razorpayConfig())} archived={archived} preview={preview}
                 hasOrder={Boolean(billing)} paid={paid} />
             <SlackSettings projectId={project.id} archived={archived} status={typeof slack === "string" ? slack : undefined} />
+            <section className={styles.settingsRow} aria-label="Incidents">
+                <div><h2>Incidents</h2><p>Connect GitHub and Grafana for project investigations.</p></div>
+                <div className={styles.slackActions}>
+                    <Link className={styles.secondaryButton} href={`/projects/${project.id}/sources`}>Manage sources</Link>
+                    <Link className={styles.secondaryButton} href={`/projects/${project.id}/incidents`}>View incidents</Link>
+                </div>
+            </section>
             <section className={styles.settingsRow} aria-label="VS Code">
                 <div><h2>VS Code</h2><p>Link a workspace for chat and code review.</p></div>
                 <Link className={styles.secondaryButton} href={`/projects/${project.id}/vscode`}>Manage connections</Link>
