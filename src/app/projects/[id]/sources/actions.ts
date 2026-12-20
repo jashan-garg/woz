@@ -36,7 +36,7 @@ export async function saveIncidentSource(
             repository: form.get('repository'), token: form.get('token'),
             sourcePath: form.get('sourcePath'), testPath: form.get('testPath'),
         });
-        if (!parsed.success) return { error: 'Enter the repository, a fine-grained token, and two distinct JavaScript or TypeScript file paths.' };
+        if (!parsed.success) return { error: 'Enter the repository, a fine-grained or installation token, and two distinct JavaScript or TypeScript file paths.' };
         try {
             await verifyGitHubSource(parsed.data, environment);
         } catch {

@@ -18,7 +18,7 @@ export function SourceForm({ projectId, provider, repository, service }: {
             {provider === 'github' ? (
                 <>
                     <label>Repository <input name="repository" required defaultValue={repository ?? ''} placeholder="owner/repo" /></label>
-                    <label>Fine-grained GitHub token <input type="password" name="token" required autoComplete="new-password" /></label>
+                    <label>GitHub access token <input type="password" name="token" required autoComplete="new-password" /></label>
                     <div className={styles.formFields}>
                         <label>Source file <input name="sourcePath" required placeholder="src/rate.ts" /></label>
                         <label>Node test file <input name="testPath" required placeholder="src/rate.test.ts" /></label>

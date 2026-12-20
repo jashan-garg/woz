@@ -13,7 +13,7 @@ export const repoName = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-
 export const incidentFile = z.string().max(180).regex(/^(?:[A-Za-z0-9_][A-Za-z0-9_.-]*\/)*[A-Za-z0-9_][A-Za-z0-9_.-]*\.(?:[cm]?js|[cm]?ts)$/);
 export const githubSource = z.object({
   repository: repoName,
-  token: z.string().regex(/^github_pat_[A-Za-z0-9_]{20,235}$/),
+  token: z.string().max(4096).regex(/^(?:github_pat_[A-Za-z0-9_]{20,235}|ghs_[A-Za-z0-9_.-]{20,})$/),
   sourcePath: incidentFile,
   testPath: incidentFile,
 }).refine((source) => source.sourcePath !== source.testPath, { message: "Use separate source and test files." });
