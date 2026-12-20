@@ -5,6 +5,7 @@ const { randomBytes, randomUUID } = require('node:crypto');
 const { relative, sep } = require('node:path');
 const { defaultOrigin, request, wozOrigin } = require('./client.cjs');
 const { relativeFile, workspaceDiff, attachment, stageAttachment, canIncludeActiveFile } = require('./workspace-context.cjs');
+const { projectContext } = require('./project-context.cjs');
 
 const bindingState = 'woz.projectBindings';
 const folderState = 'woz.projectFolder';
@@ -236,6 +237,15 @@ class ProjectChat {
             const source = editor.document.getText();
             if (source.trim()) attachments.push(attachment('file', name, source));
         }
+        const available = Math.min(24_000, 40_000 - attachments.reduce((length, item) => length + item.text.length, 0));
+        if (data.searchProject === true && attachments.length < 3 && available >= 512) {
+            this.render('Searching linked project…');
+            const excludedFile = data.activeFile === null ? this.activeFile() : null;
+            const context = await projectContext(this.folder.uri.fsPath, this.otherFolderPaths(), question, attachments, excludedFile, available)
+                .catch(() => { throw new Error('Could not search the linked project. Turn off project search to send with your current attachments.'); });
+            if (epoch !== this.epoch) return;
+            if (context) attachments.push(attachment('file', 'Linked project source excerpts', context));
+        }
         const body = { id: randomUUID(), threadId: binding.threadId, mode, question, attachments };
         this.render(mode === 'review' ? 'Reviewing…' : 'Waiting for Woz…');
         const token = await this.getToken(binding);
@@ -338,6 +348,10 @@ function panelHtml(webview, media) {
     <label id="active-file-context" class="activeFile" hidden>
       <input type="checkbox" id="include-active-file" checked>
       <span>Include <strong id="active-file-name"></strong></span>
+    </label>
+    <label class="activeFile">
+      <input type="checkbox" id="search-project" checked>
+      <span>Search linked project files</span>
     </label>
     <div class="attachments" id="attachments" aria-label="Attachments"></div>
     <div class="attach" aria-label="Add context">

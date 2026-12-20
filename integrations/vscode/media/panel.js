@@ -4,8 +4,11 @@ const vscode = acquireVsCodeApi();
 const byId = (id) => document.getElementById(id);
 const question = byId('question');
 const includeActiveFile = byId('include-active-file');
-includeActiveFile.checked = vscode.getState()?.includeActiveFile !== false;
-includeActiveFile.addEventListener('change', () => vscode.setState({ includeActiveFile: includeActiveFile.checked }));
+const searchProject = byId('search-project');
+for (const [key, control] of Object.entries({ includeActiveFile, searchProject })) {
+    control.checked = vscode.getState()?.[key] !== false;
+    control.addEventListener('change', () => vscode.setState({ ...vscode.getState(), [key]: control.checked }));
+}
 const conversation = byId('conversation');
 const attachments = byId('attachments');
 let state;
@@ -92,8 +95,10 @@ byId('composer').addEventListener('submit', (event) => {
     event.preventDefault();
     const prompt = question.value.trim();
     if (prompt && !state?.busy) {
-        const activeFile = includeActiveFile.checked ? state?.activeFile : null;
-        vscode.postMessage({ type: 'send', mode: byId('mode').value, question: prompt, activeFile });
+        const activeFile = includeActiveFile.checked ? state?.activeFile ?? undefined : null;
+        vscode.postMessage({
+            type: 'send', mode: byId('mode').value, question: prompt, activeFile, searchProject: searchProject.checked,
+        });
     }
 });
 

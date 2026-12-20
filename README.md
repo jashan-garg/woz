@@ -52,6 +52,8 @@ Install the VSIX and open the **Woz** sidebar in a trusted workspace. In the das
 
 Each workspace folder has its own connection and chat. Use **Switch folder** in a multi-root workspace, **Chat** for development questions, and **Review** for findings. When you send a message, Woz includes the open source file shown above the composer. Uncheck its name to leave it out, or use the attachment buttons to choose a selection, file, or Git diff. The extension shows suggestions in chat for you to apply.
 
+**Search linked project files** adds relevant source excerpts from the selected folder and follows relative JavaScript and TypeScript imports. GPT-6 Luna uses those excerpts to answer questions that span files.
+
 Run `pnpm db:migrate` before serving the extension routes. The extension defaults to Railway staging. For a local server, set `woz.serverUrl` in VS Code user settings to your Woz origin. See [the extension README](integrations/vscode/README.md) for packaging and verification.
 
 ## Connect hosted staging

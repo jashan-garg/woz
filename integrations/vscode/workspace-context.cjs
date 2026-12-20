@@ -32,10 +32,10 @@ async function relativeFile(folder, file, otherFolders = []) {
     return relative(root, target).split(sep).join('/');
 }
 
-function git(folder, args) {
+function git(folder, args, maxBuffer = 300_000) {
     const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')));
     return exec('git', ['-c', 'core.fsmonitor=false', ...args], {
-        cwd: folder, env: { ...env, GIT_OPTIONAL_LOCKS: '0' }, timeout: 6500, maxBuffer: 300_000,
+        cwd: folder, env: { ...env, GIT_OPTIONAL_LOCKS: '0' }, timeout: 6500, maxBuffer,
     });
 }
 
@@ -84,4 +84,4 @@ function stageAttachment(current, item) {
     return updated;
 }
 
-module.exports = { relativeFile, workspaceDiff, attachment, stageAttachment, canIncludeActiveFile };
+module.exports = { relativeFile, workspaceDiff, attachment, stageAttachment, canIncludeActiveFile, git };
