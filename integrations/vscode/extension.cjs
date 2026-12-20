@@ -463,8 +463,14 @@ function panelHtml(webview, media) {
     </div>
     <label for="question" class="sr-only">Message Woz</label>
     <textarea id="question" rows="3" required maxlength="4000" placeholder="Ask about this project…"></textarea>
-    <div class="send"><label>Mode <select id="mode"><option value="chat">Chat</option><option value="review">Review</option><option value="fix">Fix</option></select></label>
-    <button id="send" type="submit" class="primary">Send</button></div>
+    <div class="send">
+      <div class="modes" role="group" aria-label="Mode">
+        <button type="button" data-mode="chat" aria-pressed="true">Chat</button>
+        <button type="button" data-mode="review" aria-pressed="false">Review</button>
+        <button type="button" data-mode="fix" aria-pressed="false">Fix</button>
+      </div>
+      <button id="send" type="submit" class="primary">Send</button>
+    </div>
   </form>
 </main>
 <script nonce="${nonce}" src="${script}"></script>

@@ -11,6 +11,14 @@ for (const [key, control] of Object.entries({ includeActiveFile, searchProject }
 }
 const conversation = byId('conversation');
 const attachments = byId('attachments');
+const modeButtons = [...document.querySelectorAll('button[data-mode]')];
+let mode = 'chat';
+for (const button of modeButtons) {
+    button.addEventListener('click', () => {
+        mode = button.dataset.mode;
+        for (const control of modeButtons) control.setAttribute('aria-pressed', String(control === button));
+    });
+}
 let state;
 let displayedTurns = '';
 let displayedAttachments = '';
@@ -100,7 +108,7 @@ function draw(next) {
     byId('active-file-name').textContent = state.activeFile || '';
     drawTurns(state.turns, state.scope, state.fix);
     drawAttachments(state.attachments);
-    for (const control of document.querySelectorAll('button, input, textarea, select')) control.disabled = state.busy;
+    for (const control of document.querySelectorAll('button, input, textarea')) control.disabled = state.busy;
 }
 
 document.addEventListener('click', (event) => {
@@ -115,7 +123,7 @@ byId('composer').addEventListener('submit', (event) => {
     if (prompt && !state?.busy) {
         const activeFile = includeActiveFile.checked ? state?.activeFile ?? undefined : null;
         vscode.postMessage({
-            type: 'send', mode: byId('mode').value, question: prompt, activeFile, searchProject: searchProject.checked,
+            type: 'send', mode, question: prompt, activeFile, searchProject: searchProject.checked,
         });
     }
 });
