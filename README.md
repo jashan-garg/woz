@@ -46,6 +46,14 @@ For incident alerts, copy the project's URL and signing secret from **Grafana al
 
 Set `WOZ_SLACK_TEST_DATABASE_URL` to a disposable loopback Postgres database named `woz_slack_test` to include the Slack integration checks in `pnpm test`. The tests migrate the database and simulate provider responses.
 
+## Connect a project's incident sources
+
+Set `WOZ_INCIDENT_SOURCES_KEY` to a stable 32-byte key encoded as unpadded Base64URL before deploying Woz. Project credentials are encrypted with this key.
+
+1. Open the project and select **Manage sources**. Connect a GitHub fine-grained token scoped to the repository with read access to Contents and Deployments. Choose a source file and an offline JavaScript or TypeScript test file that exercises it with Node's test runner. The test must run with those two files and Node's built-in modules. Publish successful GitHub deployment statuses using the environment name in Woz.
+2. Connect the three Grafana Cloud query URLs and tenant IDs with an access-policy token that has `logs:read`, `metrics:read` and `traces:read`. Configure your OpenTelemetry resources with `service.name` and `deployment.environment.name`. Error logs must expose `trace_id`, `release_sha` and the field specified under **Error field in logs**. The error counter must carry `service_name`, `environment` and `outcome="error"` labels.
+3. Link a Slack channel. Send external monitor alerts to the project webhook in **Grafana alert setup** and include `service_name` and `environment` labels matching the connection. The worker records the incident, sends an alert and tests a proposed patch in fresh network-disabled E2B sandboxes. Review the proposal in the Slack thread or under **View incidents**.
+
 ## Connect VS Code to a project
 
 Install the VSIX and open the **Woz** sidebar in a trusted workspace. In the dashboard, open your project and select **Manage connections** under **VS Code** to generate a code. In VS Code, choose **Connect project** and paste the code. The code expires after five minutes. You can revoke a connection from the same dashboard page.
