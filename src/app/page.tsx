@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { googleAuthConfigured, signIn } from '../auth.ts';
 import { isLocal } from '../lib/config.ts';
 import { projectUser } from '../lib/projects.ts';
-import { ConnectionsPanel } from './connections.tsx';
+import { Integrations } from './integrations.tsx';
 import { Assembly } from './assembly.tsx';
 import { IncidentDemo } from './incident-demo.tsx';
 import './home.css';
@@ -33,7 +33,7 @@ export default async function Home({ searchParams }: {
         <main className="home">
             <header>
                 <a className="brand" href="/" aria-label="Woz home">Woz</a>
-                <nav>
+                <nav aria-label="On this page">
                     <a href="#how">How it works</a>
                     <a href="#integrations">Integrations</a>
                     <a href="#pricing">Pricing</a>
@@ -61,11 +61,32 @@ export default async function Home({ searchParams }: {
                     <i /><i /><i /><i />
                 </div>
             </section>
-            <ConnectionsPanel />
             <IncidentDemo />
-            <section id="pricing">
-                <div><h2>₹1,000 per project</h2><p>One agent. One-time payment. Razorpay test mode, no real charge.</p></div>
-                <button className="action" popoverTarget="login">Get started <span>→</span></button>
+            <Integrations />
+            <section id="pricing" aria-labelledby="pricing-title">
+                <div>
+                    <div className="eyebrow"><span /> Pricing</div>
+                    <h2 id="pricing-title">₹1,000 per project</h2>
+                    <p>A single payment activates one agent for your project.</p>
+                    <div className="checkout">
+                        <button className="action" popoverTarget="login">Get started <span>→</span></button>
+                        <small>Razorpay test mode · No real charge</small>
+                    </div>
+                </div>
+                <div className="questions">
+                    <details>
+                        <summary>What does one agent cover?</summary>
+                        <p>One project has its own agent for incident investigations, Slack chat and code review in VS Code. Each additional project needs its own agent.</p>
+                    </details>
+                    <details>
+                        <summary>Can I try Woz before checkout?</summary>
+                        <p>Yes. <a href="#how">Explore the shipping incident</a> without signing in. You can also sign in and set up a project before activating the agent.</p>
+                    </details>
+                    <details>
+                        <summary>Can Woz deploy a fix on its own?</summary>
+                        <p>No. Woz tests a proposed change in a sandbox and sends the results to Slack. You review the patch and decide what to deploy.</p>
+                    </details>
+                </div>
             </section>
             <footer>
                 <a className="brand" href="/">Woz</a>

@@ -90,10 +90,8 @@ pre { color: #d4e8eb; background: #0e1319; border: 1px solid var(--stroke); bord
 .link-state { width: 100%; gap: 8px; color: var(--muted); font-size: 13px; font-weight: 500; }
 .link-state::before { content: ""; width: 8px; height: 8px; border: 1.5px solid #a4a49e; border-radius: 50%; }
 .link-state::after { content: "↗"; font-size: 17px; margin-left: auto; color: var(--muted); }
-button .link-state::after { content: "+"; }
 .link-state[data-linked=true] { color: #197853; }
 .link-state[data-linked=true]::before { border: 0; background: #20b37b; box-shadow: 0 0 0 4px #e2f7eb; }
-button [data-linked=true]::after { content: "−"; }
 
 @media (max-width: 1140px) {
   .ports { grid-template-columns: repeat(2, 1fr); }

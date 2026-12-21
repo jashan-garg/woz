@@ -1,6 +1,3 @@
-'use client';
-
-import { useState } from 'react';
 import Link from 'next/link';
 import type { requireProject } from '../lib/projects.ts';
 
@@ -28,35 +25,24 @@ export function ConnectionMeter({ links, compact }: { links: Connections; compac
     );
 }
 
-export function ConnectionsPanel({ project }: { project?: { id: string; links: Connections; archived: boolean } }) {
-    const [demo, setDemo] = useState<Connections>({
-        github: 'Connected', grafana: 'Connected', slack: 'Connected', vscode: 'Not connected',
-    });
-    const links = project?.links ?? demo;
+export function ConnectionsPanel({ project }: { project: { id: string; links: Connections; archived: boolean } }) {
     return (
         <section className="connections" id="integrations" aria-labelledby="connections-title">
             <div className="connection-heading">
                 <h2 id="connections-title">Project connections</h2>
-                {!project && <span className="demo-tag">Interactive demo</span>}
-                {project?.archived && <span className="demo-tag">Paused</span>}
-                <ConnectionMeter links={links} />
+                {project.archived && <span className="demo-tag">Paused</span>}
+                <ConnectionMeter links={project.links} />
             </div>
             <div className="ports">
-                {tools.map(({ key, name, detail, path }) => {
-                    const connected = links[key] === 'Connected';
-                    const content = <>
+                {tools.map(({ key, name, detail, path }) => (
+                    <Link key={key} href={`/projects/${project.id}${path}`}>
                         <img width="34" height="34" src={`/${key}.svg`} alt="" />
                         <span><strong>{name}</strong><small>{detail}</small></span>
-                        <span className="link-state" data-linked={connected}>
-                            {links[key]}
+                        <span className="link-state" data-linked={project.links[key] === 'Connected'}>
+                            {project.links[key]}
                         </span>
-                    </>;
-                    return project
-                        ? <Link key={key} href={`/projects/${project.id}${path}`}>{content}</Link>
-                        : <button key={key} type="button" aria-pressed={connected}
-                            title={`Toggle ${name} in the demo`}
-                            onClick={() => setDemo({ ...demo, [key]: connected ? 'Not connected' : 'Connected' })}>{content}</button>;
-                })}
+                    </Link>
+                ))}
             </div>
         </section>
     );
