@@ -1,5 +1,6 @@
 'use server';
 
+import { takeQuota } from '../../lib/rate-limit.ts';
 import { notFound, redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
@@ -34,6 +35,7 @@ export async function saveProject(
 
     const db = database();
     if (id === null) {
+        if (!await takeQuota(user.id, 'create-project', 5, 3600)) return { values, error: 'You can create five projects per hour. Try again later.' };
         await db.insert(userProjects).values({ ...parsed.data, ownerSubject: user.id, agentBillingRequired: true });
     } else {
         if (!z.uuid().safeParse(id).success) notFound();

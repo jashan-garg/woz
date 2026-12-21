@@ -167,3 +167,9 @@ export const vscodeTurns = pgTable("vscode_turns", {
   primaryKey({ columns: [table.connectionId, table.threadId, table.id] }),
   index("vscode_turns_thread_time").on(table.connectionId, table.threadId, table.createdAt),
 ]);
+
+export const requestLimits = pgTable("request_limits", {
+  key: text().primaryKey(),
+  windowStart: timestamp({ withTimezone: true }).notNull(),
+  used: integer().notNull(),
+});

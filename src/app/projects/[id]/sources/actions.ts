@@ -1,5 +1,6 @@
 'use server';
 
+import { takeQuota } from '../../../../lib/rate-limit.ts';
 import { randomUUID } from 'node:crypto';
 import { and, eq, isNull } from 'drizzle-orm';
 import { notFound, redirect } from 'next/navigation';
@@ -32,6 +33,7 @@ export async function saveIncidentSource(
     id: string, provider: 'github' | 'grafana', _state: SourceState, form: FormData,
 ): Promise<SourceState> {
     const { scope, environment } = await activeProject(id);
+    if (!await takeQuota(id, 'sources', 5)) return { error: 'Please wait a minute before verifying another source.' };
     if (!incidentSourcesConfigured()) return { error: 'Incident sources are unavailable.' };
 
     let connection: { repository?: string; github?: string; grafana?: string; environment?: string; service?: string };

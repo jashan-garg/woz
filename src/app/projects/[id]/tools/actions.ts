@@ -1,5 +1,6 @@
 'use server';
 
+import { takeQuota } from '../../../../lib/rate-limit.ts';
 import { and, eq, isNull, lt, or } from 'drizzle-orm';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
@@ -7,7 +8,7 @@ import { agentAvailable } from '../../../../lib/agent-access.ts';
 import { database } from '../../../../lib/db.ts';
 import { apiCheckInput, checkProjectApi, type ApiCheckResult } from '../../../../lib/project-api-check.ts';
 import { readCurrentProjectDeployment } from '../../../../lib/project-github.ts';
-import { githubSource, openIncidentSource, type GitHubSource } from '../../../../lib/project-incident-sources.ts';
+import { storedGitHubSource, openIncidentSource, type GitHubSource } from '../../../../lib/project-incident-sources.ts';
 import { projectUpgradeReport, selectedPackages, type UpgradeReport } from '../../../../lib/project-upgrades.ts';
 import { ownedProject, requireProjectUser } from '../../../../lib/projects.ts';
 import { projectIncidentSources, userProjects } from '../../../../lib/schema.ts';
@@ -47,9 +48,10 @@ async function getConnection(id: string, tool: 'api' | 'upgrades'): Promise<Tool
     });
     if ('error' in claim) return { error: claim.error ?? 'Project tools are unavailable.' };
 
+    if (tool === 'upgrades' && !await takeQuota(id, 'upgrade-review', 8, 3600)) return { error: 'Hourly review limit reached.' };
     let source;
     try {
-        source = openIncidentSource(claim.github, id, 'github', githubSource);
+        source = openIncidentSource(claim.github, id, 'github', storedGitHubSource);
     } catch {
         return { error: 'Could not open the GitHub connection. Reconnect it under Project connections.' };
     }

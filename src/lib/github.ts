@@ -40,10 +40,12 @@ export async function recordDeployment(payload: unknown) {
   return true;
 }
 
-export async function github(path: string, token: string, method = "GET") {
+export async function github(path: string, token: string, method = "GET", body?: object) {
   const response = await fetch(`https://api.github.com${path}`, {
     method,
-    headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28" },
+    headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28",
+      ...(body && { "content-type": "application/json" }) },
+    body: body && JSON.stringify(body),
     cache: "no-store",
     signal: AbortSignal.timeout(8_000),
     redirect: "error",
@@ -52,7 +54,7 @@ export async function github(path: string, token: string, method = "GET") {
   return response.status === 204 ? null : response.json();
 }
 
-async function installationToken() {
+export async function withInstallationToken<T>(repo: string, run: (token: string) => Promise<T>, repositoryId?: number) {
   const privateKey = process.env.GITHUB_APP_PRIVATE_KEY?.replace(/\\n/g, "\n")
     || await readFile(required("GITHUB_APP_PRIVATE_KEY_FILE"), "utf8");
   const now = Math.floor(Date.now() / 1000);
@@ -60,8 +62,23 @@ async function installationToken() {
   const claims = `${encode({ alg: "RS256", typ: "JWT" })}.${encode({ iat: now - 30, exp: now + 480, iss: required("GITHUB_APP_ID") })}`;
   const signed = `${claims}.${createSign("sha256").update(claims).sign(privateKey, "base64url")}`;
   const id = z.string().regex(/^\d+$/).parse(required("GITHUB_INSTALLATION_ID"));
-  const credentials = await github(`/app/installations/${id}/access_tokens`, signed, "POST");
-  return z.object({ token: z.string() }).parse(credentials).token;
+  const credentials = await github(`/app/installations/${id}/access_tokens`, signed, "POST", {
+    ...(repositoryId ? { repository_ids: [repositoryId] } : { repositories: [repo.split("/")[1]] }),
+    permissions: { contents: "read", deployments: "read" },
+  });
+  const { token } = z.object({ token: z.string().min(1) }).parse(credentials);
+  try {
+    const access = z.object({
+      repositories: z.array(z.object({ full_name: z.string(), id: z.number() })).length(1),
+      permissions: z.record(z.string(), z.literal("read")),
+    }).parse(credentials);
+    const [allowed] = access.repositories;
+    if (allowed.full_name !== repo || (repositoryId && allowed.id !== repositoryId) ||
+        !access.permissions.contents || !access.permissions.deployments) throw new Error("GitHub App scope mismatch.");
+    return await run(token);
+  } finally {
+    await github("/installation/token", token, "DELETE").catch(() => console.warn("Temporary GitHub token revocation failed"));
+  }
 }
 
 export async function readRelease(sha: string) {
@@ -75,8 +92,7 @@ export async function readRelease(sha: string) {
     return { source: result.stdout, revisionUrl, deploymentUrl: null };
   }
 
-  const token = await installationToken();
-  try {
+  return withInstallationToken(repo, async (token) => {
     const [saved] = await database().select({ url: deployments.url }).from(deployments)
       .where(and(eq(deployments.project, project.id), eq(deployments.sha, revision)))
       .orderBy(desc(deployments.deployedAt)).limit(1);
@@ -89,9 +105,7 @@ export async function readRelease(sha: string) {
     const file = await github(`/repos/${repo}/contents/${project.sourceFile}?ref=${revision}`, token);
     const { content } = z.object({ content: z.string().max(32_000), encoding: z.literal("base64") }).parse(file);
     return { source: Buffer.from(content, "base64").toString("utf8"), revisionUrl, deploymentUrl };
-  } finally {
-    await github("/installation/token", token, "DELETE").catch(() => console.warn("Temporary GitHub token revocation failed"));
-  }
+  });
 }
 
 export async function listDeployments(repo: string, token: string, environment: string, sha?: string) {

@@ -1,6 +1,7 @@
+import { takeQuota } from "./rate-limit.ts";
 import { waitForTelemetry } from "./telemetry.ts";
 import { createTwoFilesPatch } from "diff";
-import { openIncidentSource, grafanaSource, githubSource } from "./project-incident-sources.ts";
+import { openIncidentSource, grafanaSource, storedGitHubSource } from "./project-incident-sources.ts";
 import { readProjectRelease } from "./project-github.ts";
 import { collectProjectTelemetry, retryProjectErrorMetric } from "./project-telemetry.ts";
 import { generateProposal } from "./recovery-proposal.ts";
@@ -39,7 +40,10 @@ export async function investigateProject(input: IncidentInput) {
   }
 
   try {
-    const github = openIncidentSource(input.github, input.projectId, "github", githubSource);
+    if (!await takeQuota(input.projectId, "investigations", 6, 3600)) {
+      return inconclusive("Project investigation limit reached for this hour. Alert delivery remains active.");
+    }
+    const github = openIncidentSource(input.github, input.projectId, "github", storedGitHubSource);
     const grafana = openIncidentSource(input.grafana, input.projectId, "grafana", grafanaSource);
     if (github.repository !== input.repository) return inconclusive("The project repository changed after GitHub was connected.");
 

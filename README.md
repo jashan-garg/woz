@@ -82,3 +82,15 @@ Run `pnpm db:migrate` before serving the extension routes. The extension default
 5. Invite the Slack bot to the private incident channel, then set `SLACK_BOT_TOKEN` and `SLACK_CHANNEL_ID` on the worker. Supply `OPENAI_API_KEY` and `E2B_API_KEY`. Run `pnpm sandbox:template` once and set `E2B_TEMPLATE` to the resulting ID. The worker runs both quote checks in fresh sandboxes with network access disabled.
 
 Set `DEMO_QUOTE_REGRESSION=1` only for the controlled staging failure. The incident report remains a proposal for a human operator to review.
+
+## Managed project monitoring
+
+For a repository already granted to the read-only GitHub App, a server operator can bind the installation with
+`node scripts/link-project-app.ts PROJECT_UUID OWNER/REPO NUMERIC_REPO_ID ENVIRONMENT SOURCE_PATH TEST_PATH [SUPPORT_PATH...]`.
+Connect Grafana first. The script checks the project, environment and repository, verifies access and refuses to replace a saved connection. Woz requests a fresh repository-scoped installation token for each operation and revokes it afterwards.
+
+To check an endpoint from the worker once a minute, set `WOZ_API_MONITOR` to a JSON object with `projectId`, `repository`, `service`, `environment`, `origin` (public HTTPS), `path` (including any query), `status` (number) and `contains` (expected substring). Keep credentials out of the URL. Two failed samples ten seconds apart open an incident. The next passing check resolves it. The same project needs an active agent, matching telemetry and a linked Slack channel. Monitoring uses pg-boss and continues independently of the website.
+
+The two sample APIs can share a Railway service. From Woz, run `sh scripts/staging-apis/bundle.sh OUTPUT_DIRECTORY QUOTE_SHA SHIPPING_SHA` with sibling checkouts. Upload the clean output as the service root. The existing quote routes stay at `/health` and `/quote`. Shipping uses `/shipping/health` and `/shipping-rate`. Verify both releases and record the matching GitHub deployments.
+
+Each project gets eight chat generations per minute and forty per hour across Slack and VS Code, six investigations per hour and eight upgrade reviews per hour. Incident delivery has a separate budget from chat. The dashboard also limits project creation, pairing, billing and source verification. Public HTTP burst limits return 429 with Retry-After.

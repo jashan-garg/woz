@@ -1,3 +1,4 @@
+import { chatAllowed, RateLimited } from "./rate-limit.ts";
 import { and, desc, eq } from "drizzle-orm";
 import { zodTextFormat } from "openai/helpers/zod";
 import { z } from "zod";
@@ -76,6 +77,7 @@ export async function vscodeAnswer(token: string, access: Access, prompt: Prompt
   const scope = turnScope(access.connectionId, prompt);
   const [recorded] = await db.select(turnDetails).from(vscodeTurns).where(scope);
   if (recorded) return recorded;
+  if (!await chatAllowed(access.project.id)) throw new RateLimited();
 
   const prior = await vscodeHistory(access.connectionId, prompt.threadId, 8);
   let answer: string;

@@ -1,3 +1,4 @@
+import { chatAllowed } from "./rate-limit.ts";
 import { and, desc, eq, isNotNull, isNull, lt } from "drizzle-orm";
 import { agentAvailable } from "./agent-access.ts";
 import { askLuna } from "./luna.ts";
@@ -64,7 +65,7 @@ async function answerMention(linkId: string, eventId: string) {
   const db = database();
   const [item] = await db.select({
     message: projectSlackMessages,
-    name: userProjects.name,
+    projectId: userProjects.id, name: userProjects.name,
     description: userProjects.description,
     environment: userProjects.environment,
     repository: userProjects.repository,
@@ -88,7 +89,9 @@ async function answerMention(linkId: string, eventId: string) {
     ]);
 
     let reply: string;
-    try {
+    if (!await chatAllowed(item.projectId)) {
+      reply = "This project reached its chat limit. Try again later. Incident monitoring is still active.";
+    } else try {
       const response = await askLuna({
         max_output_tokens: 2000,
         instructions: [

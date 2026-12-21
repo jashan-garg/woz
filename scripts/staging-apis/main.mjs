@@ -1,0 +1,43 @@
+// Each SDK gets its own process and release. Only these two GET routes reach Shipping.
+import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { setTimeout as delay } from "node:timers/promises";
+
+const revision = (api) => readFileSync(new URL(`./${api}/revision`, import.meta.url), "utf8");
+delete process.env.RAILWAY_GIT_COMMIT_SHA;
+process.env.DEMO_RELEASE_SHA = revision("quote");
+const port = process.env.PORT === "4401" ? 4402 : 4401;
+const shipping = spawn(process.execPath, ["src/shipping/src/main.ts"], {
+    stdio: "inherit",
+    env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", DEMO_RELEASE_SHA: revision("shipping") },
+});
+const origin = `http://127.0.0.1:${port}`;
+shipping.on("exit", () => { if (!stopping) process.exit(1); });
+let stopping = false;
+const { startTelemetry } = await import("./quote/src/telemetry.ts");
+const { makeApp } = await import("./quote/src/app.ts");
+const telemetry = startTelemetry();
+const app = makeApp(true);
+
+for (const path of ["/shipping-rate", "/shipping/health"]) {
+    app.get(path, async (request, reply) => {
+        const query = new URL(request.url, origin).search;
+        const target = path === "/shipping-rate" ? path + query : "/health";
+        const response = await fetch(origin + target, { redirect: "error", signal: AbortSignal.timeout(5000) });
+        return reply.code(response.status).send(await response.json());
+    });
+}
+for (let i = 0; i < 50; i++) {
+    if (await fetch(origin + "/health").then(r => r.ok).catch(() => false)) break;
+    if (i === 49) throw Error("Shipping API did not start");
+    await delay(200);
+}
+await app.listen({ host: "0.0.0.0", port: Number(process.env.PORT ?? 4000) });
+async function shutdown() {
+    stopping = true;
+    await app.close();
+    shipping.kill("SIGTERM");
+    await telemetry?.shutdown();
+}
+process.once("SIGTERM", shutdown);
+process.once("SIGINT", shutdown);
