@@ -4,13 +4,28 @@ import { fromDrizzle } from "pg-boss";
 import { z } from "zod";
 import { project } from "./config.ts";
 import { database, queue, queueClient } from "./db.ts";
+import { matchesSignature, validTimestamp } from "./signatures.ts";
 import { incidents } from "./schema.ts";
 
-const alert = z.object({
+export async function readGrafanaAlert<T>(request: Request, secret: string, schema: z.ZodType<T>) {
+  const timestamp = request.headers.get("x-grafana-alerting-timestamp");
+  const signature = request.headers.get("x-grafana-alerting-signature");
+  if (!validTimestamp(timestamp)) return new Response(null, { status: 401 });
+  const raw = await request.text();
+  if (raw.length > 200_000) return new Response(null, { status: 413 });
+  if (!matchesSignature(signature, secret, `${timestamp}:${raw}`)) return new Response(null, { status: 401 });
+  const body = schema.safeParse(await new Response(raw).json().catch(() => null));
+  return body.success ? body.data : new Response(null, { status: 400 });
+}
+
+export const grafanaEvent = z.object({
   status: z.enum(["firing", "resolved"]),
   fingerprint: z.string().min(1).max(100),
   startsAt: z.iso.datetime({ offset: true }),
   endsAt: z.iso.datetime({ offset: true }).optional(),
+});
+
+const alert = grafanaEvent.extend({
   labels: z.object({ project: z.string(), service_name: z.string(), environment: z.string() }),
 });
 

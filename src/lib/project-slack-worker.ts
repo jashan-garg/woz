@@ -1,7 +1,7 @@
+import { chatAllowed } from "./rate-limit.ts";
 import { and, desc, eq, isNotNull, isNull, lt } from "drizzle-orm";
-import OpenAI from "openai";
 import { agentAvailable } from "./agent-access.ts";
-import { agentModel, required } from "./config.ts";
+import { askLuna } from "./luna.ts";
 import { database } from "./db.ts";
 import { openSlackToken, postProjectSlackMessage, SlackChannelUnavailable, slackChannelInfo } from "./project-slack-api.ts";
 import type { ProjectSlackJob } from "./project-slack-events.ts";
@@ -65,7 +65,7 @@ async function answerMention(linkId: string, eventId: string) {
   const db = database();
   const [item] = await db.select({
     message: projectSlackMessages,
-    name: userProjects.name,
+    projectId: userProjects.id, name: userProjects.name,
     description: userProjects.description,
     environment: userProjects.environment,
     repository: userProjects.repository,
@@ -89,12 +89,10 @@ async function answerMention(linkId: string, eventId: string) {
     ]);
 
     let reply: string;
-    try {
-      const client = new OpenAI({ apiKey: required("OPENAI_API_KEY"), timeout: 35_000, maxRetries: 0 });
-      const response = await client.responses.create({
-        model: agentModel,
-        reasoning: { effort: "medium" },
-        store: false,
+    if (!await chatAllowed(item.projectId)) {
+      reply = "This project reached its chat limit. Try again later. Incident monitoring is still active.";
+    } else try {
+      const response = await askLuna({
         max_output_tokens: 2000,
         instructions: [
           "You are Woz in the Slack channel for the one project named in the input.",

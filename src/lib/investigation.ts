@@ -1,11 +1,10 @@
-import { setTimeout as delay } from "node:timers/promises";
 import { createTwoFilesPatch } from "diff";
 import { isLocal, project } from "./config.ts";
 import { readRelease } from "./github.ts";
 import { generateProposal } from "./recovery-proposal.ts";
 import { testQuote } from "./sandbox.ts";
 import type { Evidence, Result } from "./schema.ts";
-import { collectTelemetry } from "./telemetry.ts";
+import { collectTelemetry, waitForTelemetry } from "./telemetry.ts";
 
 async function propose(source: string, evidence: Evidence) {
   if (isLocal() && !process.env.OPENAI_API_KEY) {
@@ -45,11 +44,7 @@ export async function investigate(startedAt: Date): Promise<Investigation> {
   }
 
   try {
-    let telemetry: Awaited<ReturnType<typeof collectTelemetry>> = null;
-    for (let attempt = 0; attempt < 5 && !telemetry; attempt++) {
-      telemetry = await collectTelemetry(startedAt).catch(() => null);
-      if (!telemetry && attempt < 4) await delay(2500);
-    }
+    const telemetry = await waitForTelemetry(() => collectTelemetry(startedAt));
     if (!telemetry) return inconclusive("A matching error log and trace did not reach Grafana in time.");
 
     const release = await readRelease(telemetry.sha);

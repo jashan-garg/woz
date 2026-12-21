@@ -42,12 +42,15 @@ export function AgentBilling({ projectId, configured, archived, preview, hasOrde
     const [loaded, setLoaded] = useState(false);
     const [message, setMessage] = useState('');
 
-    async function manage(kind: 'start' | 'refresh') {
+    async function manage(action: 'start' | 'refresh' | CheckoutPayment) {
         setPending(true);
         setMessage('');
         let checkoutOpen = false;
         try {
-            const result = await changeProjectBilling(projectId, { kind });
+            const result = await changeProjectBilling(projectId, typeof action === 'string' ? { kind: action } : {
+                kind: 'verify', paymentId: action.razorpay_payment_id,
+                orderId: action.razorpay_order_id, signature: action.razorpay_signature,
+            });
             router.refresh();
             if (result.error) {
                 setMessage(result.error);
@@ -61,7 +64,7 @@ export function AgentBilling({ projectId, configured, archived, preview, hasOrde
                     currency: 'INR',
                     name: 'Woz',
                     description: 'One-time activation for one project agent',
-                    handler: (payment) => { void verify(payment); },
+                    handler: manage,
                     modal: { ondismiss: () => { setPending(false); router.refresh(); } },
                 });
                 checkout.on('payment.failed', () => setMessage('Test payment failed. You can retry in Razorpay Checkout.'));
@@ -69,8 +72,10 @@ export function AgentBilling({ projectId, configured, archived, preview, hasOrde
                 checkoutOpen = true;
             } else if (result.active) {
                 setMessage('Test payment verified. Your project agent is active.');
-            } else if (kind === 'refresh') {
+            } else if (action === 'refresh') {
                 setMessage('Razorpay has yet to confirm the test payment.');
+            } else {
+                setMessage('Refresh billing status after Razorpay confirms the payment.');
             }
         } catch {
             setMessage('Could not complete the billing request. Refresh the billing status before trying again.');
@@ -79,29 +84,11 @@ export function AgentBilling({ projectId, configured, archived, preview, hasOrde
         }
     }
 
-    async function verify(payment: CheckoutPayment) {
-        setPending(true);
-        try {
-            const result = await changeProjectBilling(projectId, {
-                kind: 'verify', paymentId: payment.razorpay_payment_id,
-                orderId: payment.razorpay_order_id, signature: payment.razorpay_signature,
-            });
-            setMessage(result.error ?? (result.active
-                ? 'Test payment verified. Your project agent is active.'
-                : 'Checkout verified. Refresh billing status after Razorpay confirms the payment.'));
-            router.refresh();
-        } catch {
-            setMessage('Could not confirm the payment yet. Refresh billing status to check the result.');
-        } finally {
-            setPending(false);
-        }
-    }
-
     const label = paid ? 'Test payment complete'
         : hasOrder ? 'Awaiting test payment' : preview ? 'Preview access' : 'Agent inactive';
 
     return (
-        <section className={`${styles.settingsRow} ${styles.billing}`} aria-labelledby="agent-billing">
+        <section className={styles.settingsRow} aria-labelledby="agent-billing">
             <div>
                 <h2 id="agent-billing">Billing</h2>
                 <p><strong>₹1,000 one-time</strong> · One agent per project</p>
@@ -111,7 +98,7 @@ export function AgentBilling({ projectId, configured, archived, preview, hasOrde
                 {message && <p role="status">{message}</p>}
             </div>
             {configured && !archived && !paid && (
-                <div className={styles.billingActions}>
+                <div className={styles.actions}>
                     <Script src="https://checkout.razorpay.com/v1/checkout.js"
                         onReady={() => setLoaded(true)} onError={() => setMessage('Razorpay Checkout could not load. Reload this page to try again.')} />
                     <button type="button" className={styles.primary} disabled={pending || !loaded}

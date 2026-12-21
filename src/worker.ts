@@ -3,6 +3,7 @@ import { project } from "./lib/config.ts";
 import { closeDatabase, database, projectInvestigationQueue, projectSlackQueue, queue, queueClient } from "./lib/db.ts";
 import { investigate } from "./lib/investigation.ts";
 import type { ProjectInvestigationJob, ProjectSlackJob } from "./lib/project-slack-events.ts";
+import { startMonitor } from "./lib/project-monitor.ts";
 import { processProjectInvestigation } from "./lib/project-investigation-worker.ts";
 import { processProjectSlackJob } from "./lib/project-slack-worker.ts";
 import { incidents } from "./lib/schema.ts";
@@ -41,6 +42,7 @@ await boss.work<ProjectInvestigationJob>(projectInvestigationQueue, { pollingInt
   await processProjectInvestigation(job.data);
 });
 
+await startMonitor();
 console.log("Woz incident worker is listening.");
 process.once("SIGINT", closeDatabase);
 process.once("SIGTERM", closeDatabase);

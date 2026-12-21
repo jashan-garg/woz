@@ -50,7 +50,7 @@ Set `WOZ_SLACK_TEST_DATABASE_URL` to a disposable loopback Postgres database nam
 
 Set `WOZ_INCIDENT_SOURCES_KEY` to a stable 32-byte key encoded as unpadded Base64URL before deploying Woz. Project credentials are encrypted with this key.
 
-1. Open the project and select **Manage sources**. Connect a GitHub fine-grained token scoped to the repository with read access to Contents and Deployments. Choose one JavaScript or TypeScript source file to patch and up to eight offline tests for Node's test runner. List any local imports, JSON fixtures, and package.json needed by the tests as supporting files (up to sixteen). Woz keeps their directory paths and reads all files from the incident's deployed commit. Use Node's built-in modules and keep each file under 16 KB and the bundle under 96 KB. Publish successful GitHub deployment statuses using the environment name in Woz.
+1. Open the project and select **GitHub** under **Project connections**. Connect a GitHub fine-grained token scoped to the repository with read access to Contents and Deployments. Choose one JavaScript or TypeScript source file to patch and up to eight offline tests for Node's test runner. List any local imports, JSON fixtures, and package.json needed by the tests as supporting files (up to sixteen). Woz keeps their directory paths and reads all files from the incident's deployed commit. Use Node's built-in modules and keep each file under 16 KB and the bundle under 96 KB. Publish successful GitHub deployment statuses using the environment name in Woz.
 2. Connect the three Grafana Cloud query URLs and tenant IDs with an access-policy token that has `logs:read`, `metrics:read` and `traces:read`. Configure your OpenTelemetry resources with `service.name` and `deployment.environment.name`. Error logs must expose `trace_id`, `release_sha` and the field specified under **Error field in logs**. The error counter must carry `service_name`, `environment` and `outcome="error"` labels.
 3. Link a Slack channel. Send external monitor alerts to the project webhook in **Grafana alert setup** and include `service_name` and `environment` labels matching the connection. The worker records the incident, sends an alert and tests a proposed patch in fresh network-disabled E2B sandboxes. Review the proposal in the Slack thread or under **View incidents**.
 
@@ -63,7 +63,7 @@ Open an active agent's **Project tools** after connecting GitHub. The tools use 
 
 ## Connect VS Code to a project
 
-Install the VSIX and open the **Woz** sidebar in a trusted workspace. In the dashboard, open your project and select **Manage connections** under **VS Code** to generate a code. In VS Code, choose **Connect project** and paste the code. The code expires after five minutes. You can revoke a connection from the same dashboard page.
+Download the VSIX from your project’s VS Code page, install it, and open the **Woz** sidebar in a trusted workspace. In the dashboard, open your project and select **VS Code** under **Project connections** to generate a code. In VS Code, choose **Connect project** and paste the code. The code expires after five minutes. You can revoke a connection from the same dashboard page.
 
 Each workspace folder has its own connection and chat. Use **Switch folder** in a multi-root workspace, **Chat** for development questions, and **Review** for findings. When you send a message, Woz includes the open source file shown above the composer. Uncheck its name to leave it out, or use the attachment buttons to choose a selection, file, or Git diff. The extension shows suggestions in chat for you to apply.
 
@@ -82,3 +82,15 @@ Run `pnpm db:migrate` before serving the extension routes. The extension default
 5. Invite the Slack bot to the private incident channel, then set `SLACK_BOT_TOKEN` and `SLACK_CHANNEL_ID` on the worker. Supply `OPENAI_API_KEY` and `E2B_API_KEY`. Run `pnpm sandbox:template` once and set `E2B_TEMPLATE` to the resulting ID. The worker runs both quote checks in fresh sandboxes with network access disabled.
 
 Set `DEMO_QUOTE_REGRESSION=1` only for the controlled staging failure. The incident report remains a proposal for a human operator to review.
+
+## Managed project monitoring
+
+For a repository already granted to the read-only GitHub App, a server operator can bind the installation with
+`node scripts/link-project-app.ts PROJECT_UUID OWNER/REPO NUMERIC_REPO_ID ENVIRONMENT SOURCE_PATH TEST_PATH [SUPPORT_PATH...]`.
+Connect Grafana first. The script checks the project, environment and repository, verifies access and refuses to replace a saved connection. Woz requests a fresh repository-scoped installation token for each operation and revokes it afterwards.
+
+To check an endpoint from the worker once a minute, set `WOZ_API_MONITOR` to a JSON object with `projectId`, `repository`, `service`, `environment`, `origin` (public HTTPS), `path` (including any query), `status` (number) and `contains` (expected substring). Keep credentials out of the URL. Two failed samples ten seconds apart open an incident. The next passing check resolves it. The same project needs an active agent, matching telemetry and a linked Slack channel. Monitoring uses pg-boss and continues independently of the website.
+
+The two sample APIs can share a Railway service. From Woz, run `sh scripts/staging-apis/bundle.sh OUTPUT_DIRECTORY QUOTE_SHA SHIPPING_SHA` with sibling checkouts. Upload the clean output as the service root. The existing quote routes stay at `/health` and `/quote`. Shipping uses `/shipping/health` and `/shipping-rate`. Verify both releases and record the matching GitHub deployments.
+
+Each project gets eight chat generations per minute and forty per hour across Slack and VS Code, six investigations per hour and eight upgrade reviews per hour. Incident delivery has a separate budget from chat. The dashboard also limits project creation, pairing, billing and source verification. Public HTTP burst limits return 429 with Retry-After.

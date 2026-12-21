@@ -7,5 +7,6 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN pnpm build
 RUN chown -R node:node /app/.next
+ENV NODE_OPTIONS="--network-family-autoselection-attempt-timeout=1600"
 USER node
 CMD ["pnpm", "start"]

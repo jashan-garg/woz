@@ -1,8 +1,8 @@
+import { chatAllowed, RateLimited } from "./rate-limit.ts";
 import { and, desc, eq } from "drizzle-orm";
-import OpenAI from "openai";
 import { zodTextFormat } from "openai/helpers/zod";
 import { z } from "zod";
-import { agentModel, required } from "./config.ts";
+import { askLuna } from "./luna.ts";
 import { database } from "./db.ts";
 import { vscodeTurns } from "./schema.ts";
 import { vscodeAccess } from "./vscode-connections.ts";
@@ -59,9 +59,7 @@ type Access = NonNullable<Awaited<ReturnType<typeof vscodeAccess>>>;
 type Prompt = z.infer<typeof vscodePrompt>;
 
 export async function vscodeHistory(connectionId: string, threadId: string, limit = 30) {
-  const rows = await database().select({
-    id: vscodeTurns.id, question: vscodeTurns.question, answer: vscodeTurns.answer,
-  }).from(vscodeTurns).where(and(
+  const rows = await database().select(turnDetails).from(vscodeTurns).where(and(
     eq(vscodeTurns.connectionId, connectionId), eq(vscodeTurns.threadId, threadId),
   )).orderBy(desc(vscodeTurns.createdAt), desc(vscodeTurns.id)).limit(limit);
   return rows.reverse();
@@ -79,16 +77,13 @@ export async function vscodeAnswer(token: string, access: Access, prompt: Prompt
   const scope = turnScope(access.connectionId, prompt);
   const [recorded] = await db.select(turnDetails).from(vscodeTurns).where(scope);
   if (recorded) return recorded;
+  if (!await chatAllowed(access.project.id)) throw new RateLimited();
 
   const prior = await vscodeHistory(access.connectionId, prompt.threadId, 8);
   let answer: string;
   let edits: FixEdit[] | undefined;
   try {
-    const openai = new OpenAI({ apiKey: required("OPENAI_API_KEY"), timeout: 45_000, maxRetries: 0 });
-    const response = await openai.responses.create({
-      model: agentModel,
-      reasoning: { effort: "medium" },
-      store: false,
+    const response = await askLuna({
       max_output_tokens: 3600,
       ...(prompt.mode === "fix" ? { text: { format: zodTextFormat(fixOutput, "woz_project_fix") } } : {}),
       instructions: [
@@ -107,9 +102,9 @@ export async function vscodeAnswer(token: string, access: Access, prompt: Prompt
         history: prior.map(({ question, answer }) => ({ question, answer: answer.slice(0, 5000) })),
         question: prompt.question,
         attachments: prompt.attachments,
-        ...(prompt.editableFiles ? { editableFiles: prompt.editableFiles } : {}),
+        editableFiles: prompt.editableFiles,
       }),
-    });
+    }, 45_000);
     const output = response.output_text.trim();
     if (prompt.mode === "fix" && prompt.editableFiles) {
       if (response.status !== "completed") throw new Error("The fix proposal was incomplete.");

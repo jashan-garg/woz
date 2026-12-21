@@ -93,6 +93,15 @@ describe.skipIf(!testDatabase)("VS Code project integration", () => {
     expect(await read(tokenB)).toEqual({ turns: [{ id: prompt.id, question: "Ask Beta", answer: "Fixture answer 2" }] });
     expect(JSON.stringify(await read(tokenA))).not.toMatch(/ALPHA_CODE|Ask Beta/);
 
+    // Only new generations consume quota. Replaying a saved turn still works at the cap.
+    for (let i = 0; i < 6; i++) expect((await send(tokenA, { ...prompt, id: randomUUID() })).status).toBe(200);
+    const limited = await send(tokenA, { ...prompt, id: randomUUID() });
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get("retry-after")).toBe("60");
+    expect((await send(tokenA, prompt)).status).toBe(200);
+    expect(generations).toHaveLength(9);
+    expect((await send(tokenB, { ...prompt, id: randomUUID(), question: "Beta", attachments: [] })).status).toBe(200);
+
     expect(await vscodeConnectionsForProject(beta.id, "beta-owner")).toEqual([]);
     const [link] = await vscodeConnectionsForProject(beta.id, "alpha-owner");
     expect(await revokeVscodeConnection(beta.id, "beta-owner", link.id)).toBe(false);

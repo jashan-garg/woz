@@ -3,7 +3,7 @@
 Chat with GPT-6 Luna about the Woz project linked to your workspace folder. Ask development questions in **Chat**, or switch to **Review** for findings about the changes you share.
 
 1. Install the VSIX using **Extensions: Install from VSIX…** and open the **Woz** activity bar.
-2. In the Woz dashboard, open your project and select **Manage connections** under **VS Code** to generate a code.
+2. In the Woz dashboard, open your project and select **VS Code** under **Project connections** to generate a code.
 3. Choose **Connect project** in VS Code and paste the code. The sidebar shows your workspace folder and linked Woz project.
 4. Open a source file and write a message. Woz includes the file shown above the composer when you send. Uncheck the filename to send without it. You can add a **Selection**, **File**, or **Git diff** to choose what to share. The Git diff covers staged and unstaged changes to tracked files in the selected folder. Attach new files individually.
 
@@ -20,7 +20,7 @@ For a local Woz instance, set `woz.serverUrl` in VS Code user settings. The conn
 Run these commands from this directory using Node.js 24.
 
 ```sh
-npx --yes @vscode/vsce package --no-dependencies
+npx --yes @vscode/vsce package --no-dependencies --out ../woz-projects.vsix
 node --test test/*.cjs
 ```
 
