@@ -10,8 +10,22 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: woz
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U woz"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       NEXT_TELEMETRY_DISABLED: 1
+      WOZ_BILLING_TEST_DATABASE_URL: postgres://woz@127.0.0.1:5432/woz_billing_test
+      WOZ_SLACK_TEST_DATABASE_URL: postgres://woz@127.0.0.1:5432/woz_slack_test
+      WOZ_VSCODE_TEST_DATABASE_URL: postgres://woz@127.0.0.1:5432/woz_vscode_test
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -20,5 +34,11 @@ jobs:
       - run: npm install --global pnpm@11.0.9
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
+      - name: Prepare disposable test databases
+        run: |
+          for name in woz_slack_test woz_billing_test woz_vscode_test; do
+            createdb -h 127.0.0.1 -U woz "$name"
+          done
       - run: pnpm test
+      - run: node --test integrations/vscode/test/*.cjs
       - run: pnpm build
