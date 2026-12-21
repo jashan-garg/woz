@@ -41,4 +41,10 @@ jobs:
           done
       - run: pnpm test
       - run: node --test integrations/vscode/test/*.cjs
+      - name: Check downloadable extension against its sources
+        working-directory: integrations/vscode
+        run: |
+          for file in *.cjs media/* package.json; do
+            unzip -p ../woz-projects.vsix "extension/$file" | cmp - "$file"
+          done
       - run: pnpm build

@@ -17,6 +17,14 @@ export default async function VscodeConnections({ params }: { params: Promise<{ 
         <div className={styles.settings}>
             <Link className={styles.back} href={`/projects/${id}`}>← {project.name}</Link>
             <h1>VS Code connections</h1>
+            <section className={styles.settingsRow}>
+                <div>
+                    <h2>Woz Projects</h2>
+                    <p>In VS Code, open Extensions, select the ••• menu and choose Install from VSIX.</p>
+                    <p>Open your project folder, then choose Connect project in the Woz sidebar.</p>
+                </div>
+                <a className={styles.secondaryButton} href="/api/vscode/extension" download>Download extension ↓</a>
+            </section>
             {project.archivedAt ? <p>Restore {project.name} to connect another workspace.</p> : <ConnectionCode projectId={id} />}
             {connections.map((item) => (
                 <section className={styles.settingsRow} key={item.id}>

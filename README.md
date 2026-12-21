@@ -63,7 +63,7 @@ Open an active agent's **Project tools** after connecting GitHub. The tools use 
 
 ## Connect VS Code to a project
 
-Install the VSIX and open the **Woz** sidebar in a trusted workspace. In the dashboard, open your project and select **VS Code** under **Project connections** to generate a code. In VS Code, choose **Connect project** and paste the code. The code expires after five minutes. You can revoke a connection from the same dashboard page.
+Download the VSIX from your project’s VS Code page, install it, and open the **Woz** sidebar in a trusted workspace. In the dashboard, open your project and select **VS Code** under **Project connections** to generate a code. In VS Code, choose **Connect project** and paste the code. The code expires after five minutes. You can revoke a connection from the same dashboard page.
 
 Each workspace folder has its own connection and chat. Use **Switch folder** in a multi-root workspace, **Chat** for development questions, and **Review** for findings. When you send a message, Woz includes the open source file shown above the composer. Uncheck its name to leave it out, or use the attachment buttons to choose a selection, file, or Git diff. The extension shows suggestions in chat for you to apply.
 

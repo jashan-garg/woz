@@ -20,7 +20,7 @@ For a local Woz instance, set `woz.serverUrl` in VS Code user settings. The conn
 Run these commands from this directory using Node.js 24.
 
 ```sh
-npx --yes @vscode/vsce package --no-dependencies
+npx --yes @vscode/vsce package --no-dependencies --out ../woz-projects.vsix
 node --test test/*.cjs
 ```
 
