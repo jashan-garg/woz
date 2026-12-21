@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import "@fontsource-variable/geist";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  icons: { icon: "/woz.svg" },
   title: { default: "Woz", template: "%s | Woz" },
-  description: "Manage your projects with Woz.",
+  description: "Woz investigates production failures, tests fixes in a sandbox and sends recovery plans to Slack.",
 };
 
 export default function Layout({ children }: { children: ReactNode }) {

@@ -8,7 +8,7 @@ export function incidentSourcesConfigured() {
   return tokenKey.test(process.env.WOZ_INCIDENT_SOURCES_KEY ?? "");
 }
 
-export const repoName = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9_.-]{1,100}$/)
+const repoName = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9_.-]{1,100}$/)
   .refine((name) => !name.endsWith("/.") && !name.endsWith("/.."));
 export const sandboxFile = z.string().max(180).regex(/^(?:[A-Za-z0-9_][A-Za-z0-9_.-]*\/)*[A-Za-z0-9_][A-Za-z0-9_.-]*\.(?:[cm]?js|[cm]?ts|json)$/);
 export const incidentFile = sandboxFile.refine((path) => !path.endsWith(".json"));

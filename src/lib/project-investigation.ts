@@ -1,4 +1,4 @@
-import { setTimeout as delay } from "node:timers/promises";
+import { waitForTelemetry } from "./telemetry.ts";
 import { createTwoFilesPatch } from "diff";
 import { openIncidentSource, grafanaSource, githubSource } from "./project-incident-sources.ts";
 import { readProjectRelease } from "./project-github.ts";
@@ -43,11 +43,7 @@ export async function investigateProject(input: IncidentInput) {
     const grafana = openIncidentSource(input.grafana, input.projectId, "grafana", grafanaSource);
     if (github.repository !== input.repository) return inconclusive("The project repository changed after GitHub was connected.");
 
-    let telemetry: Awaited<ReturnType<typeof collectProjectTelemetry>> = null;
-    for (let attempt = 0; attempt < 5 && !telemetry; attempt++) {
-      telemetry = await collectProjectTelemetry(grafana, input.environment, input.startedAt).catch(() => null);
-      if (!telemetry && attempt < 4) await delay(2500);
-    }
+    const telemetry = await waitForTelemetry(() => collectProjectTelemetry(grafana, input.environment, input.startedAt));
     if (!telemetry) return inconclusive("Could not correlate a project error log with a failing span in its connected Grafana sources.");
 
     const release = await readProjectRelease(github, telemetry.sha, input.environment);

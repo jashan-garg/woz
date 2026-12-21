@@ -17,7 +17,7 @@ const fields = z.object({
         .transform((value) => value || null),
 });
 
-export type ProjectFormState = { error?: string };
+export type ProjectFormState = { error?: string; values?: z.input<typeof fields> };
 
 export async function saveProject(
     id: string | null,
@@ -25,13 +25,12 @@ export async function saveProject(
     form: FormData,
 ): Promise<ProjectFormState> {
     const user = await requireProjectUser();
-    const parsed = fields.safeParse({
-        name: form.get('name'),
-        description: form.get('description'),
-        environment: form.get('environment'),
-        repository: form.get('repository'),
-    });
-    if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Check the project details.' };
+    const { name, description, environment, repository } = Object.fromEntries(form);
+    if (typeof name !== 'string' || typeof description !== 'string' ||
+        typeof environment !== 'string' || typeof repository !== 'string') return { error: 'Invalid project details.' };
+    const values = { name, description, environment, repository };
+    const parsed = fields.safeParse(values);
+    if (!parsed.success) return { values, error: parsed.error.issues[0]?.message ?? 'Check the project details.' };
 
     const db = database();
     if (id === null) {

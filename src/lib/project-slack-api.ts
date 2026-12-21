@@ -6,7 +6,7 @@ import { matchesSignature, validTimestamp } from "./signatures.ts";
 export const slackScopes = ["incoming-webhook", "chat:write", "app_mentions:read", "channels:read", "groups:read"];
 export const slackCallbackPath = "/api/slack/oauth/callback";
 export const slackStateCookie = "woz-slack-oauth";
-export const slackTimestamp = z.string().regex(/^\d{10}\.\d{6}$/);
+const slackTimestamp = z.string().regex(/^\d{10}\.\d{6}$/);
 const slackId = z.string().regex(/^[A-Z][A-Z0-9]{1,31}$/);
 const channelId = slackId.regex(/^[CG]/);
 const keyPattern = /^[a-zA-Z0-9_-]{43}$/;

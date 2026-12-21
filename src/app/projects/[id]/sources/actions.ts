@@ -50,13 +50,7 @@ export async function saveIncidentSource(
         }
         connection = { repository: parsed.data.repository, github: sealIncidentSource(parsed.data, id, 'github') };
     } else if (provider === 'grafana') {
-        const parsed = grafanaSource.safeParse({
-            service: form.get('service'), token: form.get('token'),
-            logsUrl: form.get('logsUrl'), logsUser: form.get('logsUser'),
-            metricsUrl: form.get('metricsUrl'), metricsUser: form.get('metricsUser'),
-            tracesUrl: form.get('tracesUrl'), tracesUser: form.get('tracesUser'),
-            errorField: form.get('errorField'), errorMetric: form.get('errorMetric'),
-        });
+        const parsed = grafanaSource.safeParse(Object.fromEntries(form));
         if (!parsed.success) return { error: 'Enter Grafana Cloud HTTPS query URLs, tenant IDs, a read token, and valid service, field and metric names.' };
         const failed = await verifyGrafanaSource(parsed.data, environment);
         if (failed.length) return { error: `Could not query Grafana ${failed.join(', ')}. Check the endpoint, tenant ID and read scope for each signal.` };

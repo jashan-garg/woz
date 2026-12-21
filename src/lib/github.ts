@@ -11,6 +11,12 @@ import { deployments } from "./schema.ts";
 const exec = promisify(execFile);
 export const commitSha = z.string().regex(/^[a-f0-9]{40}$/);
 
+const deployment = z.object({ id: z.number().int().positive(), sha: commitSha, environment: z.string() });
+const deploymentStatus = z.object({
+  state: z.string(),
+  environment_url: z.string().nullable().optional(),
+});
+
 const event = z.object({
   installation: z.object({ id: z.number().int() }),
   repository: z.object({ full_name: z.string() }),
@@ -75,8 +81,10 @@ export async function readRelease(sha: string) {
       .where(and(eq(deployments.project, project.id), eq(deployments.sha, revision)))
       .orderBy(desc(deployments.deployedAt)).limit(1);
 
-    const deploymentUrl = saved?.url ?? await findDeployment(repo, revision, token);
-    if (!deploymentUrl) throw new Error("No successful staging deployment matches the failing release.");
+    if (!saved && !await findDeployment(repo, token, project.environment, revision)) {
+      throw new Error("No successful staging deployment matches the failing release.");
+    }
+    const deploymentUrl = saved?.url ?? `https://github.com/${repo}/deployments`;
 
     const file = await github(`/repos/${repo}/contents/${project.sourceFile}?ref=${revision}`, token);
     const { content } = z.object({ content: z.string().max(32_000), encoding: z.literal("base64") }).parse(file);
@@ -86,14 +94,21 @@ export async function readRelease(sha: string) {
   }
 }
 
-async function findDeployment(repo: string, sha: string, token: string) {
-  const query = new URLSearchParams({ sha, environment: project.environment, per_page: "5" });
-  const matches = z.array(z.object({ id: z.number().int() })).parse(await github(`/repos/${repo}/deployments?${query}`, token));
-  for (const deployment of matches) {
-    const history = z.array(z.object({ state: z.string() })).parse(
-      await github(`/repos/${repo}/deployments/${deployment.id}/statuses?per_page=10`, token),
-    );
-    if (history.some(({ state }) => state === "success")) return `https://github.com/${repo}/deployments`;
-  }
-  return null;
+export async function listDeployments(repo: string, token: string, environment: string, sha?: string) {
+  const query = new URLSearchParams({ environment, per_page: "8" });
+  if (sha !== undefined) query.set("sha", commitSha.parse(sha));
+  const rows = z.array(deployment).parse(await github(`/repos/${repo}/deployments?${query}`, token));
+  return rows.filter((row) => row.environment === environment && (!sha || row.sha === sha));
+}
+
+export async function findDeployment(repo: string, token: string, environment: string, sha?: string) {
+  const entries = await listDeployments(repo, token, environment, sha);
+  // An incident can predate a rollback. On-demand checks need the current status.
+  const matches = await Promise.all(entries.map(async (entry) => {
+    const path = `/repos/${repo}/deployments/${entry.id}/statuses?per_page=${sha ? 10 : 1}`;
+    const history = z.array(deploymentStatus).parse(await github(path, token));
+    const status = sha ? history.find((item) => item.state === "success") : history[0];
+    return status?.state === "success" ? { sha: entry.sha, url: status.environment_url || null } : null;
+  }));
+  return matches.find(Boolean) ?? null;
 }

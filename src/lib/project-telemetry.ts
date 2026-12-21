@@ -1,4 +1,4 @@
-import { setTimeout as delay } from "node:timers/promises";
+import { logResults, metricCount, readGrafana, traceId, waitForTelemetry } from "./telemetry.ts";
 import { z } from "zod";
 import { commitSha } from "./github.ts";
 import type { GrafanaSource } from "./project-incident-sources.ts";
@@ -8,60 +8,19 @@ type Signal = "logs" | "metrics" | "traces";
 async function query(source: GrafanaSource, signal: Signal, path: string, params: Record<string, string>) {
   const url = new URL(source[`${signal}Url`] + path);
   url.search = new URLSearchParams(params).toString();
-  const response = await fetch(url, {
-    headers: {
-      authorization: "Basic " + Buffer.from(source[`${signal}User`] + ":" + source.token).toString("base64"),
-      accept: "application/json",
-    },
-    cache: "no-store",
-    redirect: "error",
-    signal: AbortSignal.timeout(7000),
-  });
-  if (!response.ok) throw new Error(`Grafana ${signal} returned HTTP ${response.status}.`);
-
-  // Bound decompressed telemetry responses before parsing.
-  if (!response.body) throw new Error(`Grafana ${signal} returned no data.`);
-  const reader = response.body.getReader();
-  const chunks: Buffer[] = [];
-  let size = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > 1_000_000) throw new Error(`Grafana ${signal} result exceeded the incident size limit.`);
-      chunks.push(Buffer.from(value));
-    }
-  } finally {
-    await reader.cancel().catch(() => {});
-  }
-  return JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
+  return readGrafana(url, source[`${signal}User`], source.token, signal, 1_000_000);
 }
 
 function labels(source: GrafanaSource, environment: string, environmentLabel: string) {
   return `service_name=${JSON.stringify(source.service)},${environmentLabel}=${JSON.stringify(environment)}`;
 }
 
-const logResults = z.object({ data: z.object({ result: z.array(z.object({
-  values: z.array(z.tuple([z.string(), z.string()]).rest(z.unknown())),
-})) }) });
-const metricResults = z.object({ data: z.object({ result: z.array(z.object({
-  value: z.tuple([z.number(), z.string()]),
-})) }) });
-const logLine = z.tuple([
-  z.string().regex(/^[a-f0-9]{32}$/).refine((id) => id !== "0".repeat(32)),
-  commitSha,
-  z.string().regex(/^[A-Za-z][A-Za-z0-9_.-]{2,79}$/),
-]);
+const logLine = z.tuple([traceId, commitSha, z.string().regex(/^[A-Za-z][A-Za-z0-9_.-]{2,79}$/)]);
 const traceBody = z.object({
   batches: z.array(z.unknown()).optional(),
   resourceSpans: z.array(z.unknown()).optional(),
 });
-const trace = z.object({
-  batches: z.array(z.unknown()).optional(),
-  resourceSpans: z.array(z.unknown()).optional(),
-  trace: traceBody.optional(),
-});
+const trace = traceBody.extend({ trace: traceBody.optional() });
 const batch = z.object({
   resource: z.object({ attributes: z.array(z.object({
     key: z.string(), value: z.object({ stringValue: z.string().optional() }),
@@ -88,19 +47,12 @@ export async function verifyGrafanaSource(source: GrafanaSource, environment: st
 
 async function metricValue(source: GrafanaSource, environment: string) {
   const queryText = `sum(${source.errorMetric}{${labels(source, environment, "environment")},outcome="error"})`;
-  const data = metricResults.parse(await query(source, "metrics", "/api/v1/query", { query: queryText }));
-  const value = Number(data.data.result[0]?.value[1]);
-  return Number.isFinite(value) ? value : null;
+  return metricCount(await query(source, "metrics", "/api/v1/query", { query: queryText }));
 }
 
-export async function retryProjectErrorMetric(source: GrafanaSource, environment: string) {
-  // A log and trace can arrive before the next metric export. Recheck before posting the report.
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const count = await metricValue(source, environment).catch(() => null);
-    if (count !== null) return count;
-    if (attempt < 2) await delay(1000);
-  }
-  return null;
+// Logs and traces can arrive before the next metric export.
+export function retryProjectErrorMetric(source: GrafanaSource, environment: string) {
+  return waitForTelemetry(() => metricValue(source, environment), 3, 1000);
 }
 
 export async function collectProjectTelemetry(source: GrafanaSource, environment: string, startedAt: Date) {

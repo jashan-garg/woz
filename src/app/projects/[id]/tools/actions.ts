@@ -33,11 +33,11 @@ async function getConnection(id: string, tool: 'api' | 'upgrades'): Promise<Tool
             .from(userProjects).where(and(ownedProject(id, user.id), isNull(userProjects.archivedAt), agentAvailable()))
             .for('update');
         if (!project) return { error: 'An active project agent is required.' };
-        if (!project.repository) return { error: 'Connect GitHub under Manage sources first.' };
+        if (!project.repository) return { error: 'Connect GitHub under Project connections first.' };
 
         const [connection] = await tx.select({ github: projectIncidentSources.github }).from(projectIncidentSources)
             .where(and(eq(projectIncidentSources.projectId, id), eq(projectIncidentSources.repository, project.repository)));
-        if (!connection?.github) return { error: 'Connect GitHub under Manage sources first.' };
+        if (!connection?.github) return { error: 'Connect GitHub under Project connections first.' };
         const [updated] = await tx.update(projectIncidentSources)
             .set(tool === 'api' ? { apiCheckedAt: now } : { upgradesCheckedAt: now })
             .where(and(eq(projectIncidentSources.projectId, id), or(isNull(column), lt(column, cooldown))))
@@ -51,7 +51,7 @@ async function getConnection(id: string, tool: 'api' | 'upgrades'): Promise<Tool
     try {
         source = openIncidentSource(claim.github, id, 'github', githubSource);
     } catch {
-        return { error: 'Could not open the GitHub connection. Reconnect it under Manage sources.' };
+        return { error: 'Could not open the GitHub connection. Reconnect it under Project connections.' };
     }
     if (source.repository !== claim.project.repository) return { error: 'Reconnect GitHub for the current repository.' };
 
