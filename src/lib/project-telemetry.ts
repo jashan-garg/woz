@@ -65,14 +65,27 @@ export async function collectProjectTelemetry(source: GrafanaSource, environment
   }));
   const values = data.data.result.flatMap((stream) => stream.values)
     .sort((left, right) => right[0].localeCompare(left[0]));
+  // Logs can arrive before their spans. Try up to three recent traces from the same failure.
+  const candidates = new Set<string>();
+  let latest: { sha: string; error: string } | undefined;
   for (const [, line] of values) {
     const candidate = logLine.safeParse(line.split("|"));
     if (!candidate.success) continue;
     const [traceId, sha, error] = candidate.data;
-    const [data, errorRequests] = await Promise.all([
-      query(source, "traces", `/api/v2/traces/${traceId}`, {}).catch(() => null),
-      metricValue(source, environment).catch(() => null),
-    ]);
+    latest ??= { sha, error };
+    if (sha !== latest.sha || error !== latest.error) break;
+    candidates.add(traceId);
+    if (candidates.size === 3) break;
+  }
+  if (!latest) return null;
+  const { sha, error } = latest;
+  const [traces, errorRequests] = await Promise.all([
+    Promise.all(Array.from(candidates, async traceId => ({
+      traceId, data: await query(source, "traces", `/api/v2/traces/${traceId}`, {}).catch(() => null),
+    }))),
+    metricValue(source, environment).catch(() => null),
+  ]);
+  for (const { traceId, data } of traces) {
     const decoded = trace.safeParse(data);
     if (!decoded.success) continue;
     const batches = decoded.data.trace ?? decoded.data;
@@ -81,13 +94,12 @@ export async function collectProjectTelemetry(source: GrafanaSource, environment
       if (!parsed.success) continue;
       const attributes = new Map(parsed.data.resource.attributes.map(({ key, value }) => [key, value.stringValue]));
       if (attributes.get("service.name") !== source.service ||
-          attributes.get("deployment.environment.name") !== environment) continue;
+          attributes.get("deployment.environment.name") !== environment ||
+          (attributes.has("service.version") && attributes.get("service.version") !== sha)) continue;
       const span = parsed.data.scopeSpans.flatMap((scope) => scope.spans)
         .find((span) => [2, "2", "STATUS_CODE_ERROR"].includes(span.status?.code ?? ""));
       if (span) return { traceId, sha, error, span: span.name, errorRequests };
     }
-    // Failed requests can repeat rapidly. Retry the newest correlated trace on the next attempt.
-    return null;
   }
   return null;
 }

@@ -47,7 +47,7 @@ export async function investigateProject(input: IncidentInput) {
     const grafana = openIncidentSource(input.grafana, input.projectId, "grafana", grafanaSource);
     if (github.repository !== input.repository) return inconclusive("The project repository changed after GitHub was connected.");
 
-    const telemetry = await waitForTelemetry(() => collectProjectTelemetry(grafana, input.environment, input.startedAt));
+    const telemetry = await waitForTelemetry(() => collectProjectTelemetry(grafana, input.environment, input.startedAt), 7, 3000);
     if (!telemetry) return inconclusive("Could not correlate a project error log with a failing span in its connected Grafana sources.");
 
     const release = await readProjectRelease(github, telemetry.sha, input.environment);

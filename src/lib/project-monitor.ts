@@ -37,7 +37,7 @@ export async function checkMonitor(config: z.infer<typeof monitor>, check = chec
   };
   const startsAt = (open?.startedAt ?? new Date()).toISOString();
   const passed = await sample();
-  if (passed !== Boolean(open)) return;
+  if ((passed && !open) || (!passed && open)) return;
   if (!passed) {
     await delay(retryMs);
     if (await sample()) return;

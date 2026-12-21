@@ -46,10 +46,23 @@
 
 #how { padding-block: clamp(64px, 9vw, 120px); }
 #how h2, #pricing h2 { font-size: clamp(32px, 4vw, 50px); letter-spacing: -.045em; }
-#how ol { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5%; padding: 0; list-style: none; margin-top: 36px; }
-#how li { border-top: 1px solid #d5d5cf; padding-top: 18px; }
-#how li::before { content: counter(list-item, decimal-leading-zero); font: 14px var(--mono); color: var(--accent); }
-#how h3 { font-size: 23px; margin: 24px 0 10px; }
+#how h2 { margin: 16px 0 36px; }
+.stage-picker { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.stage-picker button { text-align: left; padding: 16px 0; font-size: 17px; font-weight: 580; border-top: 3px solid var(--stroke); }
+.stage-picker button[aria-pressed=true] { border-color: var(--orange); }
+.stage-picker button:hover, .stage-picker [aria-pressed=true] span { color: var(--accent); }
+.stage-picker span { font: 14px var(--mono); color: var(--muted); margin-right: 10px; }
+.replay { display: grid; grid-template-columns: 1fr 1.1fr; gap: 6%; margin-top: 18px; align-items: center; }
+.replay > div { min-width: 0; }
+.replay h3 { font-size: clamp(23px, 2vw, 29px); margin-bottom: 14px; }
+.replay button { font-weight: 600; margin-top: 20px; padding-block: 6px; color: var(--accent); }
+.replay button:hover, .home footer span a:hover { text-decoration: underline; }
+.console { padding: clamp(18px, 3vw, 36px); background: #202123; border-radius: 20px; color: #f7f8f5; }
+.console span { display: block; color: #ff9062; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid #474849; }
+.console code { display: block; font: 14px/2 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.home footer { display: flex; align-items: center; justify-content: space-between; padding-bottom: 40px; gap: 10px; }
+.home footer span { font-size: 14px; color: var(--muted); }
+.home footer span a { color: var(--ink); }
 #how p, #pricing p { font-size: 17px; }
 #pricing { gap: 22px; justify-content: space-between; padding: 5%; background: #efeee8; border-radius: 24px; margin-bottom: 60px; }
 #pricing p { margin-top: 10px; }
@@ -69,7 +82,10 @@
     .hero-actions { margin-top: 22px; flex-wrap: wrap; }
     .hero-actions .action { height: 48px; }
     .scene { width: 96%; margin: auto; }
-    #how ol { grid-template-columns: 1fr; gap: 26px; }
-    #how h3 { display: inline-block; margin: 0 0 10px 12px; }
+    .stage-picker button { font-size: 14px; }
+    .stage-picker span { display: block; margin-bottom: 5px; }
+    .replay { grid-template-columns: 1fr; gap: 20px; }
+    .console code { font-size: 12px; }
+    .home footer { flex-wrap: wrap; }
     #pricing { flex-direction: column; align-items: start; padding: 26px; }
 }

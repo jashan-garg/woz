@@ -5,13 +5,8 @@ import { isLocal } from '../lib/config.ts';
 import { projectUser } from '../lib/projects.ts';
 import { ConnectionsPanel } from './connections.tsx';
 import { Assembly } from './assembly.tsx';
+import { IncidentDemo } from './incident-demo.tsx';
 import './home.css';
-
-const steps = [
-    ['Trace the failure', 'Woz matches a Grafana alert with logs, traces and the exact commit deployed from GitHub.'],
-    ['Test a fix', 'Your agent runs the failing tests in an isolated sandbox, then runs them again with its proposed patch.'],
-    ['Review in Slack', 'See the evidence, test results and recovery plan in the original incident thread. You decide what ships.'],
-];
 
 export default async function Home({ searchParams }: {
     searchParams: Promise<{ incident?: string | string[]; error?: string | string[] }>;
@@ -57,7 +52,7 @@ export default async function Home({ searchParams }: {
                     <p>Woz investigates production failures, tests fixes in a sandbox, and sends recovery plans to Slack.</p>
                     <div className="hero-actions">
                         <button className="action" popoverTarget="login">Get started <span>→</span></button>
-                        <a href="#integrations">Explore demo <span>↓</span></a>
+                        <a href="#how">Explore demo <span>↓</span></a>
                     </div>
                     {error && <p role="alert">Google sign-in failed. Try again.</p>}
                 </div>
@@ -67,14 +62,15 @@ export default async function Home({ searchParams }: {
                 </div>
             </section>
             <ConnectionsPanel />
-            <section id="how">
-                <h2>How it works</h2>
-                <ol>{steps.map(([title, body]) => <li key={title}><h3>{title}</h3><p>{body}</p></li>)}</ol>
-            </section>
+            <IncidentDemo />
             <section id="pricing">
-                <div><h2>₹1,000 per project</h2><p>One agent. One-time payment. Razorpay test mode.</p></div>
+                <div><h2>₹1,000 per project</h2><p>One agent. One-time payment. Razorpay test mode, no real charge.</p></div>
                 <button className="action" popoverTarget="login">Get started <span>→</span></button>
             </section>
+            <footer>
+                <a className="brand" href="/">Woz</a>
+                <span>Built by <a href="https://github.com/jashan-garg">Jashan Garg ↗</a></span>
+            </footer>
         </main>
     );
 }
