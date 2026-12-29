@@ -19,6 +19,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource-variable/geist": "^5.3.1",
     "diff": "^8.0.4",
     "drizzle-orm": "0.45.4",
     "e2b": "2.68.0",
@@ -33,14 +34,12 @@
     "zod": "^4.3.0"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4.1.0",
     "@types/node": "^24.0.0",
     "@types/pg": "^8.15.6",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@types/semver": "^7.8.0",
     "drizzle-kit": "^0.31.9",
-    "tailwindcss": "^4.1.0",
     "typescript": "~5.9.3",
     "vitest": "^4.0.0"
   }

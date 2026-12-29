@@ -2,7 +2,7 @@
   "name": "woz-projects",
   "displayName": "Woz Projects",
   "description": "Project-scoped chat and code review for Woz.",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "publisher": "jashan-garg",
   "license": "UNLICENSED",
   "repository": { "type": "git", "url": "https://github.com/jashan-garg/woz.git", "directory": "integrations/vscode" },
@@ -18,7 +18,7 @@
   "contributes": {
     "viewsContainers": {
       "activitybar": [
-        { "id": "wozProjects", "title": "Woz", "icon": "media/woz.png" }
+        { "id": "wozProjects", "title": "Woz", "icon": "media/activity.svg" }
       ]
     },
     "views": {

@@ -1,6 +1,5 @@
-import OpenAI from "openai";
 import { z } from "zod";
-import { agentModel, required } from "./config.ts";
+import { askLuna } from "./luna.ts";
 
 const proposal = z.object({
   diagnosis: z.string().min(1).max(700),
@@ -9,11 +8,7 @@ const proposal = z.object({
 });
 
 export async function generateProposal(instructions: string, input: object) {
-  const client = new OpenAI({ apiKey: required("OPENAI_API_KEY"), timeout: 35_000, maxRetries: 0 });
-  const response = await client.responses.create({
-    model: agentModel,
-    reasoning: { effort: "medium" },
-    store: false,
+  const response = await askLuna({
     max_output_tokens: 3200,
     instructions,
     input: JSON.stringify(input),

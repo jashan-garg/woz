@@ -2,7 +2,7 @@ import { Sandbox } from "e2b";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { apiCheckInput, apiCheckTarget, publicIPv4 } from "./project-api-check.ts";
 import { readCurrentProjectDeployment, readProjectRelease } from "./project-github.ts";
-import { githubSource, projectTestPaths } from "./project-incident-sources.ts";
+import { githubSource, storedGitHubSource, projectTestPaths } from "./project-incident-sources.ts";
 import { testProjectSource } from "./sandbox.ts";
 
 const source = {
@@ -24,6 +24,13 @@ describe("project deployment tools", () => {
       tests: [source.testPath], files: [source.sourcePath, source.testPath],
     });
     expect(githubSource.safeParse({ ...source, supportPaths: [source.testPath] }).success).toBe(false);
+  });
+
+  it("only permits operator-provisioned installation bindings in sealed sources", () => {
+    const managed = { repository: source.repository, repositoryId: 123, sourcePath: source.sourcePath, testPath: source.testPath };
+    expect(githubSource.safeParse(managed).success).toBe(false);
+    expect(storedGitHubSource.parse(managed)).toEqual(managed);
+    expect(storedGitHubSource.safeParse({ ...managed, testPath: managed.sourcePath }).success).toBe(false);
   });
 
   it("reads every configured file from just the incident repository and deployed revision", async () => {

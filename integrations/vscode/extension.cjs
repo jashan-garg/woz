@@ -431,7 +431,7 @@ function panelHtml(webview, media) {
     const nonce = randomBytes(18).toString('base64url');
     return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource}; style-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
 <link rel="stylesheet" href="${css}"><title>Woz Project Chat</title></head><body>
 <header class="project">
   <div><span id="folder"></span><strong id="project"></strong></div>

@@ -1,8 +1,5 @@
-import { eq } from 'drizzle-orm';
 import { required } from '../../../lib/config.ts';
-import { database } from '../../../lib/db.ts';
 import { projectAlertSecret, projectSlackConfigured } from '../../../lib/project-slack-api.ts';
-import { projectSlackLinks } from '../../../lib/schema.ts';
 import { connectSlack, disconnectSlack } from '../slack-actions.ts';
 import styles from '../projects.module.css';
 
@@ -15,22 +12,21 @@ const notices: Record<string, string> = {
     failed: 'Slack could not complete the connection. Try again.',
 };
 
-export async function SlackSettings({ projectId, archived, status }: { projectId: string; archived: boolean; status?: string }) {
-    const [link] = await database().select({
-        id: projectSlackLinks.id, channelName: projectSlackLinks.channelName,
-    }).from(projectSlackLinks).where(eq(projectSlackLinks.projectId, projectId));
+export function SlackSettings({ projectId, archived, status, link }: {
+    projectId: string; archived: boolean; status?: string; link: { id: string; channelName: string } | null;
+}) {
     const configured = projectSlackConfigured();
     const notice = status && Object.hasOwn(notices, status) ? notices[status] : null;
 
     return (
-        <section className={styles.slackSettings} aria-label="Slack">
+        <section id="slack" aria-label="Slack">
             <div className={styles.settingsRow}>
                 <div>
                     <h2>Slack</h2>
-                    {link ? <p><strong>#{link.channelName.replace(/^#/, '')}</strong>{archived ? ' · Paused while archived' : ' · Mention @Woz Projects to chat'}</p>
+                    {link ? <p><strong>#{link.channelName.replace(/^#/, '')}</strong>{archived ? ' · Paused while archived' : configured ? ' · Mention @Woz Projects to chat' : ' · Slack setup pending'}</p>
                         : <p>{configured ? 'Choose a channel for chat and incident alerts.' : 'Slack setup pending.'}</p>}
                 </div>
-                <div className={styles.slackActions}>
+                <div className={styles.actions}>
                     {configured && !archived && (
                         <form action={connectSlack.bind(null, projectId)}>
                             <button className={styles.secondaryButton}>{link ? 'Change channel' : 'Connect Slack'}</button>

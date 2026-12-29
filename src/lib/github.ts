@@ -11,6 +11,12 @@ import { deployments } from "./schema.ts";
 const exec = promisify(execFile);
 export const commitSha = z.string().regex(/^[a-f0-9]{40}$/);
 
+const deployment = z.object({ id: z.number().int().positive(), sha: commitSha, environment: z.string() });
+const deploymentStatus = z.object({
+  state: z.string(),
+  environment_url: z.string().nullable().optional(),
+});
+
 const event = z.object({
   installation: z.object({ id: z.number().int() }),
   repository: z.object({ full_name: z.string() }),
@@ -34,10 +40,12 @@ export async function recordDeployment(payload: unknown) {
   return true;
 }
 
-export async function github(path: string, token: string, method = "GET") {
+export async function github(path: string, token: string, method = "GET", body?: object) {
   const response = await fetch(`https://api.github.com${path}`, {
     method,
-    headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28" },
+    headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28",
+      ...(body && { "content-type": "application/json" }) },
+    body: body && JSON.stringify(body),
     cache: "no-store",
     signal: AbortSignal.timeout(8_000),
     redirect: "error",
@@ -46,7 +54,7 @@ export async function github(path: string, token: string, method = "GET") {
   return response.status === 204 ? null : response.json();
 }
 
-async function installationToken() {
+export async function withInstallationToken<T>(repo: string, run: (token: string) => Promise<T>, repositoryId?: number) {
   const privateKey = process.env.GITHUB_APP_PRIVATE_KEY?.replace(/\\n/g, "\n")
     || await readFile(required("GITHUB_APP_PRIVATE_KEY_FILE"), "utf8");
   const now = Math.floor(Date.now() / 1000);
@@ -54,8 +62,23 @@ async function installationToken() {
   const claims = `${encode({ alg: "RS256", typ: "JWT" })}.${encode({ iat: now - 30, exp: now + 480, iss: required("GITHUB_APP_ID") })}`;
   const signed = `${claims}.${createSign("sha256").update(claims).sign(privateKey, "base64url")}`;
   const id = z.string().regex(/^\d+$/).parse(required("GITHUB_INSTALLATION_ID"));
-  const credentials = await github(`/app/installations/${id}/access_tokens`, signed, "POST");
-  return z.object({ token: z.string() }).parse(credentials).token;
+  const credentials = await github(`/app/installations/${id}/access_tokens`, signed, "POST", {
+    ...(repositoryId ? { repository_ids: [repositoryId] } : { repositories: [repo.split("/")[1]] }),
+    permissions: { contents: "read", deployments: "read" },
+  });
+  const { token } = z.object({ token: z.string().min(1) }).parse(credentials);
+  try {
+    const access = z.object({
+      repositories: z.array(z.object({ full_name: z.string(), id: z.number() })).length(1),
+      permissions: z.record(z.string(), z.literal("read")),
+    }).parse(credentials);
+    const [allowed] = access.repositories;
+    if (allowed.full_name !== repo || (repositoryId && allowed.id !== repositoryId) ||
+        !access.permissions.contents || !access.permissions.deployments) throw new Error("GitHub App scope mismatch.");
+    return await run(token);
+  } finally {
+    await github("/installation/token", token, "DELETE").catch(() => console.warn("Temporary GitHub token revocation failed"));
+  }
 }
 
 export async function readRelease(sha: string) {
@@ -69,31 +92,37 @@ export async function readRelease(sha: string) {
     return { source: result.stdout, revisionUrl, deploymentUrl: null };
   }
 
-  const token = await installationToken();
-  try {
+  return withInstallationToken(repo, async (token) => {
     const [saved] = await database().select({ url: deployments.url }).from(deployments)
       .where(and(eq(deployments.project, project.id), eq(deployments.sha, revision)))
       .orderBy(desc(deployments.deployedAt)).limit(1);
 
-    const deploymentUrl = saved?.url ?? await findDeployment(repo, revision, token);
-    if (!deploymentUrl) throw new Error("No successful staging deployment matches the failing release.");
+    if (!saved && !await findDeployment(repo, token, project.environment, revision)) {
+      throw new Error("No successful staging deployment matches the failing release.");
+    }
+    const deploymentUrl = saved?.url ?? `https://github.com/${repo}/deployments`;
 
     const file = await github(`/repos/${repo}/contents/${project.sourceFile}?ref=${revision}`, token);
     const { content } = z.object({ content: z.string().max(32_000), encoding: z.literal("base64") }).parse(file);
     return { source: Buffer.from(content, "base64").toString("utf8"), revisionUrl, deploymentUrl };
-  } finally {
-    await github("/installation/token", token, "DELETE").catch(() => console.warn("Temporary GitHub token revocation failed"));
-  }
+  });
 }
 
-async function findDeployment(repo: string, sha: string, token: string) {
-  const query = new URLSearchParams({ sha, environment: project.environment, per_page: "5" });
-  const matches = z.array(z.object({ id: z.number().int() })).parse(await github(`/repos/${repo}/deployments?${query}`, token));
-  for (const deployment of matches) {
-    const history = z.array(z.object({ state: z.string() })).parse(
-      await github(`/repos/${repo}/deployments/${deployment.id}/statuses?per_page=10`, token),
-    );
-    if (history.some(({ state }) => state === "success")) return `https://github.com/${repo}/deployments`;
-  }
-  return null;
+export async function listDeployments(repo: string, token: string, environment: string, sha?: string) {
+  const query = new URLSearchParams({ environment, per_page: "8" });
+  if (sha !== undefined) query.set("sha", commitSha.parse(sha));
+  const rows = z.array(deployment).parse(await github(`/repos/${repo}/deployments?${query}`, token));
+  return rows.filter((row) => row.environment === environment && (!sha || row.sha === sha));
+}
+
+export async function findDeployment(repo: string, token: string, environment: string, sha?: string) {
+  const entries = await listDeployments(repo, token, environment, sha);
+  // An incident can predate a rollback. On-demand checks need the current status.
+  const matches = await Promise.all(entries.map(async (entry) => {
+    const path = `/repos/${repo}/deployments/${entry.id}/statuses?per_page=${sha ? 10 : 1}`;
+    const history = z.array(deploymentStatus).parse(await github(path, token));
+    const status = sha ? history.find((item) => item.state === "success") : history[0];
+    return status?.state === "success" ? { sha: entry.sha, url: status.environment_url || null } : null;
+  }));
+  return matches.find(Boolean) ?? null;
 }

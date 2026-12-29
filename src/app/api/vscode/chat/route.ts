@@ -1,3 +1,4 @@
+import { RateLimited } from "../../../../lib/rate-limit.ts";
 import { z } from "zod";
 import { projectAgentEnabled } from "../../../../lib/agent-access.ts";
 import { vscodeAnswer, VscodeGenerationFailed, vscodeHistory, vscodePrompt } from "../../../../lib/vscode-chat.ts";
@@ -27,6 +28,11 @@ export async function POST(request: Request) {
     const turn = await vscodeAnswer(token, access, input.data);
     return turn ? vscodeJson({ turn }) : vscodeJson({ error: "connection_unavailable" }, 401);
   } catch (error) {
+    if (error instanceof RateLimited) {
+      const response = vscodeJson({ error: "rate_limited" }, 429);
+      response.headers.set("retry-after", "60");
+      return response;
+    }
     if (error instanceof VscodeGenerationFailed) return vscodeJson({ error: "generation_failed" }, 502);
     throw error;
   }

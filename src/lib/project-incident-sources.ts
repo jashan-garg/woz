@@ -8,7 +8,7 @@ export function incidentSourcesConfigured() {
   return tokenKey.test(process.env.WOZ_INCIDENT_SOURCES_KEY ?? "");
 }
 
-export const repoName = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9_.-]{1,100}$/)
+const repoName = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9_.-]{1,100}$/)
   .refine((name) => !name.endsWith("/.") && !name.endsWith("/.."));
 export const sandboxFile = z.string().max(180).regex(/^(?:[A-Za-z0-9_][A-Za-z0-9_.-]*\/)*[A-Za-z0-9_][A-Za-z0-9_.-]*\.(?:[cm]?js|[cm]?ts|json)$/);
 export const incidentFile = sandboxFile.refine((path) => !path.endsWith(".json"));
@@ -20,12 +20,16 @@ const githubFields = z.object({
   additionalTestPaths: z.array(incidentFile).max(7).optional(),
   supportPaths: z.array(sandboxFile).max(16).optional(),
 });
-export type GitHubSource = z.infer<typeof githubFields>;
+// Only the operator provisioning script may bind an installation. Browser input stays token-only.
+const appFields = githubFields.omit({ token: true }).extend({ repositoryId: z.number().int().positive() });
+export type GitHubSource = z.infer<typeof githubFields> | z.infer<typeof appFields>;
 
-export const githubSource = githubFields.refine((source) => {
+function uniquePaths(source: GitHubSource) {
   const { files } = projectTestPaths(source);
   return new Set(files).size === files.length;
-}, { message: "List each source, test and supporting file once." });
+}
+export const githubSource = githubFields.refine(uniquePaths);
+export const storedGitHubSource = z.union([githubSource, appFields.refine(uniquePaths)]);
 
 export function projectTestPaths(source: Pick<GitHubSource, "sourcePath" | "testPath" | "additionalTestPaths" | "supportPaths">) {
   const tests = [source.testPath, ...(source.additionalTestPaths ?? [])];

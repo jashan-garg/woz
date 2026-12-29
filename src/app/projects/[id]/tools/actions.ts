@@ -1,5 +1,6 @@
 'use server';
 
+import { takeQuota } from '../../../../lib/rate-limit.ts';
 import { and, eq, isNull, lt, or } from 'drizzle-orm';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
@@ -7,7 +8,7 @@ import { agentAvailable } from '../../../../lib/agent-access.ts';
 import { database } from '../../../../lib/db.ts';
 import { apiCheckInput, checkProjectApi, type ApiCheckResult } from '../../../../lib/project-api-check.ts';
 import { readCurrentProjectDeployment } from '../../../../lib/project-github.ts';
-import { githubSource, openIncidentSource, type GitHubSource } from '../../../../lib/project-incident-sources.ts';
+import { storedGitHubSource, openIncidentSource, type GitHubSource } from '../../../../lib/project-incident-sources.ts';
 import { projectUpgradeReport, selectedPackages, type UpgradeReport } from '../../../../lib/project-upgrades.ts';
 import { ownedProject, requireProjectUser } from '../../../../lib/projects.ts';
 import { projectIncidentSources, userProjects } from '../../../../lib/schema.ts';
@@ -33,11 +34,11 @@ async function getConnection(id: string, tool: 'api' | 'upgrades'): Promise<Tool
             .from(userProjects).where(and(ownedProject(id, user.id), isNull(userProjects.archivedAt), agentAvailable()))
             .for('update');
         if (!project) return { error: 'An active project agent is required.' };
-        if (!project.repository) return { error: 'Connect GitHub under Manage sources first.' };
+        if (!project.repository) return { error: 'Connect GitHub under Project connections first.' };
 
         const [connection] = await tx.select({ github: projectIncidentSources.github }).from(projectIncidentSources)
             .where(and(eq(projectIncidentSources.projectId, id), eq(projectIncidentSources.repository, project.repository)));
-        if (!connection?.github) return { error: 'Connect GitHub under Manage sources first.' };
+        if (!connection?.github) return { error: 'Connect GitHub under Project connections first.' };
         const [updated] = await tx.update(projectIncidentSources)
             .set(tool === 'api' ? { apiCheckedAt: now } : { upgradesCheckedAt: now })
             .where(and(eq(projectIncidentSources.projectId, id), or(isNull(column), lt(column, cooldown))))
@@ -47,11 +48,12 @@ async function getConnection(id: string, tool: 'api' | 'upgrades'): Promise<Tool
     });
     if ('error' in claim) return { error: claim.error ?? 'Project tools are unavailable.' };
 
+    if (tool === 'upgrades' && !await takeQuota(id, 'upgrade-review', 8, 3600)) return { error: 'Hourly review limit reached.' };
     let source;
     try {
-        source = openIncidentSource(claim.github, id, 'github', githubSource);
+        source = openIncidentSource(claim.github, id, 'github', storedGitHubSource);
     } catch {
-        return { error: 'Could not open the GitHub connection. Reconnect it under Manage sources.' };
+        return { error: 'Could not open the GitHub connection. Reconnect it under Project connections.' };
     }
     if (source.repository !== claim.project.repository) return { error: 'Reconnect GitHub for the current repository.' };
 

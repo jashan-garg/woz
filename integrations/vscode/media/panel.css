@@ -28,11 +28,16 @@ button:focus-visible, textarea:focus-visible {
     outline-offset: 2px;
 }
 .project { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 10px; border-bottom: 1px solid var(--vscode-widget-border, transparent); }
-.project > div { display: grid; min-width: 0; gap: 2px; overflow-wrap: anywhere; }
+.project::before, .reply .speaker::before {
+    content: ""; display: inline-block; background: #ff681f;
+    mask: url("activity.svg") center / contain no-repeat;
+}
+.project::before { flex: 0 0 25px; height: 25px; }
+.reply .speaker::before { width: 17px; height: 17px; margin-right: 5px; vertical-align: middle; }
+.project > div { flex: 1; display: grid; min-width: 0; gap: 2px; overflow-wrap: anywhere; }
 #folder { font-size: 0.85rem; color: var(--vscode-descriptionForeground); }
-#folder:empty { display: none; }
+#folder:empty, #status:empty, .attachments:empty { display: none; }
 #status { margin: 0; padding: 7px 10px; color: var(--vscode-descriptionForeground); }
-#status:empty { display: none; }
 #status.error { color: var(--vscode-errorForeground); }
 #onboarding { padding: 16px 12px; }
 h2 { margin: 0; font-size: 1.08rem; }
@@ -40,9 +45,9 @@ h2 { margin: 0; font-size: 1.08rem; }
 #session { display: flex; flex: 1; min-height: 0; flex-direction: column; }
 nav { display: flex; gap: 5px; justify-content: flex-end; padding: 4px 8px; }
 #conversation { flex: 1; min-height: 0; overflow: auto; padding: 0 9px 10px; scrollbar-color: var(--vscode-scrollbarSlider-background) transparent; }
-.message { padding: 9px; margin-top: 8px; border-radius: 5px; line-height: 1.55; }
-.user { background: var(--vscode-input-background); }
-.reply { border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); }
+.message { padding: 10px 12px; margin-top: 10px; border-radius: 10px; line-height: 1.55; }
+.user { margin-left: 8%; background: var(--vscode-input-background); }
+.reply { padding-inline: 4px; }
 .replyHeading { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
 .speaker { font-size: 0.85rem; }
 .messageText { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 4px; }
@@ -58,14 +63,17 @@ textarea {
     color: var(--vscode-input-foreground);
     padding: 5px;
     border: 1px solid var(--vscode-input-border, var(--vscode-widget-border, transparent));
-    border-radius: 4px;
+    border-radius: 6px;
+    width: 100%; resize: vertical; min-height: 56px; max-height: 28vh;
 }
-textarea { width: 100%; resize: vertical; min-height: 56px; max-height: 28vh; }
 .send, .modes, .attach, .attachment { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
 .send { justify-content: space-between; }
-.modes button[aria-pressed="true"] { border-color: var(--vscode-focusBorder); }
-.attach button { font-size: 0.84rem; }
-.attachments:empty { display: none; }
+.modes button { background: transparent; color: var(--vscode-descriptionForeground); }
+.modes button[aria-pressed="true"] { background: var(--vscode-input-background); border-color: var(--vscode-focusBorder); color: inherit; }
+.attach button { display: inline-flex; align-items: center; gap: 4px; font-size: .9rem; }
+.attach button::before { content: ""; width: 14px; height: 14px; background: currentColor; mask: url("context.svg") left/300% no-repeat; }
+.attach [data-action="attachFile"]::before { mask-position: center; }
+.attach [data-action="attachDiff"]::before { mask-position: right; }
 .attachment { margin-bottom: 3px; padding: 2px 5px; background: var(--vscode-input-background); }
 .attachmentName { flex: 1 1 80px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .attachmentSize { color: var(--vscode-descriptionForeground); font-size: 0.8rem; }

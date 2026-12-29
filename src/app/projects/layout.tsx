@@ -10,9 +10,7 @@ export default async function ProjectsLayout({ children }: { children: ReactNode
         <>
             <header className={styles.header}>
                 <div className={styles.headerInner}>
-                    <Link className="brand" href="/projects">
-                        <span className="brand-mark" aria-hidden="true">w</span> Woz
-                    </Link>
+                    <Link className="brand" href="/projects">Woz</Link>
                     <div className={styles.account}>
                         <span title={user.email ?? undefined}>{user.email ?? user.name}</span>
                         <form action={async () => {

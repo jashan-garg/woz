@@ -1,12 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
-import { eq, sql } from 'drizzle-orm';
-import { z } from 'zod';
-import { database } from '../../../../lib/db.ts';
 import { incidentSourcesConfigured } from '../../../../lib/project-incident-sources.ts';
-import { ownedProject, requireProjectUser } from '../../../../lib/projects.ts';
-import { projectIncidentSources, userProjects } from '../../../../lib/schema.ts';
+import { requireProject } from '../../../../lib/projects.ts';
 import styles from '../../projects.module.css';
 import { disconnectIncidentSource } from './actions.ts';
 import { SourceForm } from './source-form.tsx';
@@ -14,19 +9,8 @@ import { SourceForm } from './source-form.tsx';
 export const metadata: Metadata = { title: 'Incident sources' };
 
 export default async function IncidentSources({ params }: { params: Promise<{ id: string }> }) {
-    const user = await requireProjectUser();
     const { id } = await params;
-    if (!z.uuid().safeParse(id).success) notFound();
-
-    const [project] = await database().select({
-        name: userProjects.name, environment: userProjects.environment, repository: userProjects.repository,
-        archivedAt: userProjects.archivedAt, service: projectIncidentSources.service,
-        sourceEnvironment: projectIncidentSources.environment, sourceRepository: projectIncidentSources.repository,
-        hasGitHub: sql<boolean>`${projectIncidentSources.github} is not null`,
-        hasGrafana: sql<boolean>`${projectIncidentSources.grafana} is not null`,
-    }).from(userProjects).leftJoin(projectIncidentSources, eq(projectIncidentSources.projectId, userProjects.id))
-        .where(ownedProject(id, user.id));
-    if (!project) notFound();
+    const project = await requireProject(id);
 
     const available = !project.archivedAt && incidentSourcesConfigured();
 
@@ -37,11 +21,11 @@ export default async function IncidentSources({ params }: { params: Promise<{ id
             {project.archivedAt && <p>Restore this project to change its connections.</p>}
             {!incidentSourcesConfigured() && <p>Incident sources are currently unavailable.</p>}
 
-            <section className={styles.form}>
+            <section id="github" className={styles.form}>
                 <h2>GitHub and deployment history</h2>
-                <p>{project.hasGitHub && project.sourceRepository === project.repository
-                    ? `Connected to ${project.sourceRepository}`
-                    : project.hasGitHub ? 'Reconnect GitHub for the current repository.' : 'Connect your repository.'}</p>
+                <p>{project.links.github === 'Connected'
+                    ? `Connected to ${project.repository}`
+                    : project.hasGitHub ? 'GitHub needs to be reconnected.' : 'Connect your repository.'}</p>
                 {available && <>
                     <p>Use a fine-grained token limited to this repository with Contents and Deployments read access. GitHub App installation tokens work until expiry. Choose a source file to patch and the offline Node tests that exercise it. Add local imports and JSON fixtures as supporting files.</p>
                     <SourceForm projectId={id} provider="github" repository={project.repository} service={null} />
@@ -50,11 +34,11 @@ export default async function IncidentSources({ params }: { params: Promise<{ id
                     </form>}
                 </>}
             </section>
-            <section className={styles.form}>
+            <section id="grafana" className={styles.form}>
                 <h2>Logs, metrics and traces</h2>
-                <p>{project.hasGrafana && project.sourceEnvironment === project.environment
+                <p>{project.links.grafana === 'Connected'
                     ? `Connected to Grafana Cloud for ${project.service} in ${project.environment}`
-                    : project.hasGrafana ? 'Reconnect Grafana for the current environment.' : 'Connect your Grafana Cloud query endpoints.'}</p>
+                    : project.hasGrafana ? 'Grafana needs to be reconnected.' : 'Connect your Grafana Cloud query endpoints.'}</p>
                 {available && <>
                     <p>Use a Grafana Cloud access policy with read access to all three signals. Woz correlates error logs with trace IDs and release SHAs from the selected service.</p>
                     <SourceForm projectId={id} provider="grafana" repository={null} service={project.service} />

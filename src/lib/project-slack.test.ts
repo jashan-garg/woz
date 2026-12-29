@@ -9,8 +9,10 @@ import { githubSource, openIncidentSource, sealIncidentSource } from "./project-
 import { openSlackToken, projectAlertSecret, sealSlackToken, verifySlackRequest } from "./project-slack-api.ts";
 import type { ProjectInvestigationJob, ProjectSlackJob } from "./project-slack-events.ts";
 import { removeSlackLink, saveSlackLink, SlackChannelConflict, SlackProjectUnavailable } from "./project-slack-links.ts";
+import { checkMonitor } from "./project-monitor.ts";
+import { takeQuota } from "./rate-limit.ts";
 import { processProjectSlackJob } from "./project-slack-worker.ts";
-import { projectIncidentSources, projectSlackLinks, userProjects } from "./schema.ts";
+import { projectIncidentSources, projectSlackAlerts, projectSlackLinks, userProjects } from "./schema.ts";
 import { sign } from "./signatures.ts";
 
 const signingSecret = "slack-test-signing-key";
@@ -72,6 +74,13 @@ describe.skipIf(!testDatabase)("project Slack integration", () => {
     await closeDatabase();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
+  });
+
+  it("reserves quota atomically across competing requests and isolates accounts", async () => {
+    const results = await Promise.all(Array.from({ length: 16 }, () => takeQuota("a", "test", 5)));
+    expect(results.filter(Boolean)).toHaveLength(5);
+    expect(await takeQuota("b", "test", 5)).toBe(true);
+    expect(await takeQuota("a", "another", 5)).toBe(true);
   });
 
   it("routes signed alerts and threaded chat to only the matching workspace and project", async () => {
@@ -241,5 +250,23 @@ describe.skipIf(!testDatabase)("project Slack integration", () => {
     expect(jobs).toHaveLength(1);
     expect(jobs[0].data.linkId).toBe(firstLink.id);
     await boss.complete(projectInvestigationQueue, jobs[0].id);
+
+    const config = { projectId: first.id, repository: "example/rates", service: "rates", environment: "staging",
+      origin: "https://rates.example.com", path: "/rate", status: 200, contains: "" };
+    const fail = { status: 500, passed: false, contains: null, elapsedMs: 1 };
+    const pass = { ...fail, status: 200, passed: true };
+    const sample = vi.fn().mockResolvedValue(fail);
+    await checkMonitor({ ...config, projectId: second.id }, sample, 0);
+    expect(sample).not.toHaveBeenCalled();
+    await checkMonitor(config, sample.mockResolvedValueOnce(fail).mockResolvedValueOnce(pass), 0);
+    expect(await boss.fetch(projectInvestigationQueue)).toHaveLength(0);
+    await checkMonitor(config, sample, 0);
+    await checkMonitor(config, sample, 0);
+    const incidents = await boss.fetch<ProjectInvestigationJob>(projectInvestigationQueue, { batchSize: 4 });
+    expect(incidents).toHaveLength(1);
+    expect(incidents[0].data.linkId).toBe(firstLink.id);
+    await checkMonitor(config, sample.mockResolvedValue(pass), 0);
+    const [incident] = await db.select().from(projectSlackAlerts).where(eq(projectSlackAlerts.id, incidents[0].data.alertId));
+    expect(incident.resolvedAt).toBeInstanceOf(Date);
   });
 });

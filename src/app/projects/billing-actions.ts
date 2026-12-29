@@ -1,5 +1,6 @@
 'use server';
 
+import { takeQuota } from '../../lib/rate-limit.ts';
 import { z } from 'zod';
 import { BillingError, refreshProjectBilling, startProjectCheckout } from '../../lib/project-billing.ts';
 import { projectUser } from '../../lib/projects.ts';
@@ -21,6 +22,7 @@ export async function changeProjectBilling(projectId: string, value: unknown) {
     if (!user) return { error: 'Sign in to manage project billing.' };
     const operation = operations.safeParse(value);
     if (!z.uuid().safeParse(projectId).success || !operation.success) return { error: 'Invalid billing request.' };
+    if (!await takeQuota(user.id, 'billing', 12)) return { error: 'Too many checkout requests. Please wait a minute.' };
     const config = razorpayConfig();
     if (!config) return { error: 'Razorpay Test Mode is not configured.' };
 

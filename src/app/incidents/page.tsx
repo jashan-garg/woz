@@ -6,6 +6,7 @@ import { z } from "zod";
 import { isLocal, project } from "../../lib/config.ts";
 import { canReadDashboard } from "../../lib/dashboard-access.ts";
 import { database } from "../../lib/db.ts";
+import { IncidentReport } from "../incident-report.tsx";
 import { incidents, notifications } from "../../lib/schema.ts";
 
 export const dynamic = "force-dynamic";
@@ -44,7 +45,7 @@ export default async function Incidents({ searchParams }: { searchParams: Promis
   return (
     <>
       <header className="topbar">
-        <a className="brand" href="/incidents" aria-label="Woz incidents"><span className="brand-mark">w</span> Woz</a>
+        <a className="brand" href="/incidents" aria-label="Woz incidents">Woz</a>
         <span className="topbar-context">{project.name} <span aria-hidden="true">/</span> {project.environment}</span>
       </header>
       <main className="workspace">
@@ -70,24 +71,7 @@ export default async function Incidents({ searchParams }: { searchParams: Promis
                 {active.result ? <p>{active.result.diagnosis}</p> : <p>Waiting for the investigation to complete.</p>}
                 {active.resolvedAt && <p>Alert resolved at {time(active.resolvedAt)} IST.</p>}
               </section>
-              {active.evidence && <section className="panel">
-                <h3>Evidence</h3>
-                <dl className="evidence">
-                  <div><dt>Release</dt><dd><a href={active.evidence.revisionUrl}>{active.evidence.sha.slice(0, 12)}</a></dd></div>
-                  <div><dt>Failing trace</dt><dd><code>{active.evidence.traceId}</code></dd></div>
-                  <div><dt>Logged error</dt><dd><code>{active.evidence.error}</code></dd></div>
-                  <div><dt>Observed failed requests</dt><dd>{active.evidence.errorRequests ?? "Unavailable"}</dd></div>
-                  {active.evidence.deploymentUrl && <div><dt>Deployment</dt><dd><a href={active.evidence.deploymentUrl}>GitHub deployments</a></dd></div>}
-                </dl>
-              </section>}
-              {active.result && <section className="panel">
-                <h3>Recovery</h3>
-                <p>{active.result.recovery}</p>
-                {active.result.mode === "fixture" && <p className="secondary">Local demo proposal generated from the known fixture.</p>}
-                {active.result.before && <details className="check"><summary>Before patch <span>Exit {active.result.before.exitCode}</span></summary><pre>{active.result.before.output}</pre></details>}
-                {active.result.after && <details className="check"><summary>After patch <span>Exit {active.result.after.exitCode}</span></summary><pre>{active.result.after.output}</pre></details>}
-                {active.result.patch && <details className="check" open><summary>Proposed diff</summary><pre>{active.result.patch}</pre></details>}
-              </section>}
+              <IncidentReport evidence={active.evidence} result={active.result} expanded />
               {messages.length > 0 && <section className="panel">
                 <h3>Notifications</h3>
                 <ul className="message-list">{messages.map((message) => (

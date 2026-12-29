@@ -1,7 +1,7 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { fromDrizzle } from "pg-boss";
 import { z } from "zod";
-import { incidentKey } from "./alerts.ts";
+import { grafanaEvent, incidentKey } from "./alerts.ts";
 import { database, projectInvestigationQueue, projectSlackQueue, queueClient } from "./db.ts";
 import type { SlackMention } from "./project-slack-api.ts";
 import { projectIncidentSources, projectSlackAlerts, projectSlackLinks, projectSlackMessages, userProjects } from "./schema.ts";
@@ -13,11 +13,7 @@ export type ProjectSlackJob =
 export type ProjectInvestigationJob = { linkId: string; alertId: string };
 
 export const projectAlertEnvelope = z.object({
-  alerts: z.array(z.object({
-    status: z.enum(["firing", "resolved"]),
-    fingerprint: z.string().min(1).max(100),
-    startsAt: z.iso.datetime({ offset: true }),
-    endsAt: z.iso.datetime({ offset: true }).optional(),
+  alerts: z.array(grafanaEvent.extend({
     labels: z.object({
       alertname: z.string().max(1000).optional(),
       service_name: z.string().max(80).optional(),
