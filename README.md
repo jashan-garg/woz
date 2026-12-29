@@ -1,5 +1,7 @@
 # Woz incident pilot
 
+[Watch Woz investigate the 2 kg bug (32 seconds)](https://drive.google.com/file/d/1VOlUnFwONiZVS8DqhYAjm8SgMelfwwcI/view)
+
 Woz receives a signed Grafana alert for the staging quote API, records one incident, and queues the investigation in Postgres. The worker sends the alert to Slack, correlates the failing log and trace with the deployed commit, checks the failure in an isolated sandbox, and posts a recovery proposal to the same thread after the patch passes. The project-scoped incident view shows the evidence, test results, and diff.
 
 ## Run the local demo
